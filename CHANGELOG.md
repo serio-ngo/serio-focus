@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- A stage runs its shell commands without the `CLAUDECODE` marker, as the gate does (`CLAUDE_ENV_FILE`), so a tool that detects an agent behaves as in CI: Astro 7 no longer starts `astro dev` and `astro preview` as detached background servers, and Playwright's web server no longer exits early and keeps its port.
 - improve merges each serio-focus fix before its rerun and the task's pull request at the end, so a fix to a script that runs from main is proven by an Actions run (owner, 28 November 2026).
 - A spec review's check names the owner criteria it covers (`checks` of `{ from?, text }`), so a ready review that sends layout or config outcomes to checks publishes instead of parking as no valid result; an owner e2e criterion is never only a check.
 - The guard denies a local `gh`, `git commit`, `git tag`, `git notes` or lifecycle `act` call whose command or any file it names carries eight words in a row the owner typed in this session's chat (Claude Code or Codex), so chat words never reach GitHub; commands, paths and URLs the owner pasted do not count.
