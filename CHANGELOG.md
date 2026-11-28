@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- A spec review's check names the owner criteria it covers (`checks` of `{ from?, text }`), so a ready review that sends layout or config outcomes to checks publishes instead of parking as no valid result; an owner e2e criterion is never only a check.
 - The guard denies a local `gh`, `git commit`, `git tag`, `git notes` or lifecycle `act` call whose command or any file it names carries eight words in a row the owner typed in this session's chat (Claude Code or Codex), so chat words never reach GitHub; commands, paths and URLs the owner pasted do not count.
 - A lifecycle pull request carries every closing line of its task (`Fixes <owner>/<repo>#N`), so merging it also closes the issue the task fixes in another repository, such as the ops draft it came from.
 - improve writes only its serio-focus branch and pull request and the task's issue, never waits for a person before End, and treats a step that needs one as a lifecycle defect; spec-review no longer recommends a person-merged setup pull request, and the tester's Load row names no runtime API.

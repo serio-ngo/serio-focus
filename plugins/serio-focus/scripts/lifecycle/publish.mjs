@@ -40,7 +40,7 @@ export function refusal(out, extra = '', spec = '') {
   const outside = seen.filter((n) => !(n >= 1 && n <= owner.length));
   if (outside.length) return `from ${outside.join(', ')} names no owner criterion`;
   if (missing.length) return `owner criteria ${missing.join(', ')} are neither a criterion, a check nor held`;
-  const lowered = [...criteria.filter((c) => c.level !== 'e2e').map((c) => c.from), ...(out.checks || []).flatMap((c) => c.from || [])].filter((n) => owner[n - 1] === 'e2e');
+  const kept = [...criteria.filter((c) => c.level === 'e2e').map((c) => c.from), ...held.map((h) => h?.from)], lowered = [...new Set([...criteria.filter((c) => c.level !== 'e2e').map((c) => c.from), ...(out.checks || []).flatMap((c) => c.from || []).filter((n) => !kept.includes(n))])].filter((n) => owner[n - 1] === 'e2e');
   if (lowered.length) return `owner criteria ${lowered.join(', ')} lost their e2e level`;
   const unproven = held.filter((h) => !/\S+:\d+/.test(h?.where || '')).map((h) => h?.from);
   return unproven.length ? `held owner criteria ${unproven.join(', ')} cite no file:line that makes them true` : '';
@@ -110,8 +110,7 @@ export function archive({ repo, run, attempt, stage, at, transcript, evaluation 
 }
 
 export function outcome(rows) {
-  const r = rows.findLast((x) => x.type === 'result') || {};
-  const sn = r.structured_output?.note;
+  const r = rows.findLast((x) => x.type === 'result') || {}, sn = r.structured_output?.note;
   const found = typeof sn === 'string' && sn.trim() ? sn : String(r.result || '').split('\n').map((l) => /^[*_`>\s]*Note:[*_`]*\s+(.+)$/.exec(l)?.[1]).filter(Boolean).at(-1) || '';
   const model = rows.find((x) => x.type === 'system' && x.subtype === 'init')?.model || '';
   const termination = [r.subtype || 'none', r.is_error && 'error', r.terminal_reason].filter(Boolean).join('/');
@@ -119,8 +118,7 @@ export function outcome(rows) {
 }
 
 function selfTest() {
-  const ac = (text = 'Given 2 and 3, When Add, Then 5') => ({ text, level: 'unit', test: 'sum adds two numbers' });
-  const q = { question: 'Which locale?', recommended: 'pl-PL' };
+  const ac = (text = 'Given 2 and 3, When Add, Then 5') => ({ text, level: 'unit', test: 'sum adds two numbers' }), q = { question: 'Which locale?', recommended: 'pl-PL' };
   assert.match(comment({ verdict: 'ready', criteria: [ac(), ac()], questions: [] }, 'abcdef123456'), /<!-- spec-review v1 sha=abcdef123456 verdict=ready ac=1,2 -->$/);
   assert.match(comment({ verdict: 'ready', criteria: [], questions: [], checks: [{ text: 'both skills sit under .agents/skills' }] }, 'abcdef123456'), /Review checks: both skills sit under \.agents\/skills\n[\s\S]*verdict=ready ac= -->$/, 'a ready review with no criteria names its review checks');
   const bad = [
@@ -146,6 +144,7 @@ function selfTest() {
   assert.match(refusal({ verdict: 'ready', criteria: [from(4)], held: [], questions: [], checks: [layout(1), layout(2), { text: 'a runner is missing' }] }, '', owners), /owner criteria 3, 5 are neither/, 'a check without from covers no owner criterion');
   assert.match(refusal({ ...trace([from(1, 'e2e')]), checks: [{ from: [7], text: 'x' }] }, '', spec), /from 7 names no owner criterion/);
   assert.match(refusal({ ...trace([from(3)]), checks: [{ from: [1], text: 'the page shows the player' }] }, '', spec), /owner criteria 1 lost their e2e level/, 'an owner e2e criterion is no review check');
+  assert.equal(refusal({ ...trace([from(1, 'e2e'), from(3)]), checks: [{ from: [1, 2], text: 'copy is exact' }] }, '', spec), '', 'a check beside an e2e criterion or held lowers nothing');
   assert.match(refusal(trace([from(1), from(3)]), '', spec), /owner criteria 1 lost their e2e level/);
   assert.match(refusal(trace([from(1, 'e2e'), from(3)], [{ from: 2, where: 'nowhere' }]), '', spec), /owner criteria 2 cite no file:line/);
   assert.match(comment({ verdict: 'ready', criteria: [ac()] }, sha, '', spec), /Levels: the spec names 2 e2e criteria; this review has 0./);
@@ -220,7 +219,7 @@ function selfTest() {
     status('o/r', 7, { now: 'x', line: note('Wrote it.', 'deliver', 99, stats, '2026-01-02T03:04:05Z') }, { all: () => [{ ...old, body: old.body.replace(at(0), first) }], send: (...a) => sent.push(a), raw: () => '' });
     assert.equal(sent[0][2].body.includes(first), kept, first);
   }
-  console.log(`publish self-test: ${bad.length + 47 + keeps.length} checks passed`);
+  console.log(`publish self-test: ${bad.length + 48 + keeps.length} checks passed`);
 }
 
 const unlabel = (repo, numbers, io) => { for (const n of numbers) try { io.send('DELETE', `repos/${repo}/issues/${n}/labels/needs-human`, {}); } catch { } };
