@@ -32,14 +32,14 @@ export function refusal(out, extra = '', spec = '') {
   const bad = criteria.findIndex((c) => !(text(c?.text) && ['unit', 'e2e'].includes(c.level) && text(c.test) && name(c.test)));
   if (bad >= 0) return `criterion ${bad + 1} lacks its text, level or test`;
   if (!questions.every((q) => text(q?.question) && text(q.recommended)) || (extra && !text(extra))) return 'a question lacks its recommended answer';
-  if (out.checks !== undefined && (!Array.isArray(out.checks) || out.checks.length > 5 || !out.checks.every((c) => text(c, MAX.text)))) return 'checks are not 0 to 5 texts';
+  if (out.checks !== undefined && (!Array.isArray(out.checks) || out.checks.length > 5 || !out.checks.every((c) => text(c?.text, MAX.text) && (c.from === undefined || Number.isInteger(c.from))))) return 'checks are not 0 to 5 texts';
   if (out.verdict === 'ready' ? (!criteria.length && !(out.checks || []).length) || questions.length : !questions.length) return 'the verdict does not match the criteria and questions';
   const owner = ownerLevels(spec);
   if (out.verdict !== 'ready' || !owner.length || !criteria.every((c) => Number.isInteger(c.from))) return '';
-  const seen = [...criteria.map((c) => c.from), ...held.map((h) => h?.from)], missing = owner.map((_, i) => i + 1).filter((n) => !seen.includes(n));
+  const seen = [...criteria.map((c) => c.from), ...held.map((h) => h?.from), ...(out.checks || []).map((c) => c.from).filter((n) => n !== undefined)], missing = owner.map((_, i) => i + 1).filter((n) => !seen.includes(n));
   const outside = seen.filter((n) => !(n >= 1 && n <= owner.length));
   if (outside.length) return `from ${outside.join(', ')} names no owner criterion`;
-  if (missing.length) return `owner criteria ${missing.join(', ')} are neither a criterion nor held`;
+  if (missing.length) return `owner criteria ${missing.join(', ')} are neither a criterion, a check nor held`;
   const lowered = criteria.filter((c) => owner[c.from - 1] === 'e2e' && c.level !== 'e2e').map((c) => c.from);
   if (lowered.length) return `owner criteria ${lowered.join(', ')} lost their e2e level`;
   const unproven = held.filter((h) => !/\S+:\d+/.test(h?.where || '')).map((h) => h?.from);
@@ -58,7 +58,7 @@ export function comment(out, sha, extra = '', spec = '') {
   const counted = !criteria.every((c) => Number.isInteger(c.from));
   return [
     `**Spec review: ${out.verdict}**`, '',
-    ...(checks.length ? [line(`Review checks: ${checks.join('; ')}`), ''] : []),
+    ...(checks.length ? [line(`Review checks: ${checks.map((c) => c.text).join('; ')}`), ''] : []),
     ...(criteria.length ? ['| Criterion | Given, When, Then | Level | Test |', '|---|---|---|---|', ...criteria.map((c, i) => `| AC${i + 1} | ${line(fit(c.text, MAX.text))} | ${c.level} | \`${name(c.test)}\` |`), ''] : []),
     ...questions.map((q, i) => `${i + 1}. ${line(fit(q.question, MAX.question))} Recommended: ${line(fit(q.recommended, MAX.recommended))}`), ...(questions.length ? [''] : []),
     ...(extra ? [line(extra), ''] : []),
@@ -122,10 +122,10 @@ function selfTest() {
   const ac = (text = 'Given 2 and 3, When Add, Then 5') => ({ text, level: 'unit', test: 'sum adds two numbers' });
   const q = { question: 'Which locale?', recommended: 'pl-PL' };
   assert.match(comment({ verdict: 'ready', criteria: [ac(), ac()], questions: [] }, 'abcdef123456'), /<!-- spec-review v1 sha=abcdef123456 verdict=ready ac=1,2 -->$/);
-  assert.match(comment({ verdict: 'ready', criteria: [], questions: [], checks: ['both skills sit under .agents/skills'] }, 'abcdef123456'), /Review checks: both skills sit under \.agents\/skills\n[\s\S]*verdict=ready ac= -->$/, 'a ready review with no criteria names its review checks');
+  assert.match(comment({ verdict: 'ready', criteria: [], questions: [], checks: [{ text: 'both skills sit under .agents/skills' }] }, 'abcdef123456'), /Review checks: both skills sit under \.agents\/skills\n[\s\S]*verdict=ready ac= -->$/, 'a ready review with no criteria names its review checks');
   const bad = [
     ['no output', null], ['unknown verdict', { verdict: 'ok', criteria: [ac()] }],
-    ['ready without criteria', { verdict: 'ready', criteria: [] }], ['ready with an empty check', { verdict: 'ready', criteria: [], checks: [' '] }], ['ready with questions', { verdict: 'ready', criteria: [ac()], questions: [q] }],
+    ['ready without criteria', { verdict: 'ready', criteria: [] }], ['ready with an empty check', { verdict: 'ready', criteria: [], checks: [{ text: ' ' }] }], ['ready with questions', { verdict: 'ready', criteria: [ac()], questions: [q] }],
     ['questions without a question', { verdict: 'questions', criteria: [ac()], questions: [] }],
     ['six criteria', { verdict: 'ready', criteria: [1, 2, 3, 4, 5, 6].map(() => ac()) }],
     ['unknown level', { verdict: 'ready', criteria: [{ ...ac(), level: 'manual' }] }], ['criteria not a list', { verdict: 'ready', criteria: 'AC1' }],
@@ -141,6 +141,10 @@ function selfTest() {
   const held = [{ from: 2, where: 'a/b.ext:3' }], trace = (criteria, h = held) => ({ verdict: 'ready', criteria, held: h });
   assert.doesNotMatch(comment(trace([from(1, 'e2e'), from(3)]), sha, '', spec), /Levels:/, 'traced criteria need no count');
   assert.match(refusal(trace([from(1, 'e2e')]), '', spec), /owner criteria 3 are neither/);
+  const owners = ['### Acceptance criteria', ...[1, 2, 3, 4, 5].map((n) => `${n}. Review check. item ${n}`)].join('\n'), layout = (n) => ({ from: n, text: `layout outcome ${n}` });
+  assert.equal(refusal({ verdict: 'ready', criteria: [from(4), from(4), from(4)], held: [], questions: [], checks: [layout(1), layout(2), layout(5), layout(3)] }, '', owners), '', 'owner criteria routed to review checks are covered');
+  assert.match(refusal({ verdict: 'ready', criteria: [from(4)], held: [], questions: [], checks: [layout(1), layout(2), { text: 'a runner is missing' }] }, '', owners), /owner criteria 3, 5 are neither/, 'a check without from covers no owner criterion');
+  assert.match(refusal({ ...trace([from(1, 'e2e')]), checks: [{ from: 7, text: 'x' }] }, '', spec), /from 7 names no owner criterion/);
   assert.match(refusal(trace([from(1), from(3)]), '', spec), /owner criteria 1 lost their e2e level/);
   assert.match(refusal(trace([from(1, 'e2e'), from(3)], [{ from: 2, where: 'nowhere' }]), '', spec), /owner criteria 2 cite no file:line/);
   assert.match(comment({ verdict: 'ready', criteria: [ac()] }, sha, '', spec), /Levels: the spec names 2 e2e criteria; this review has 0./);
