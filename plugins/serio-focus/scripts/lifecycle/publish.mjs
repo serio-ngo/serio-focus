@@ -32,7 +32,7 @@ export function refusal(out, extra = '', spec = '') {
   const bad = criteria.findIndex((c) => !(text(c?.text) && ['unit', 'e2e'].includes(c.level) && text(c.test) && name(c.test)));
   if (bad >= 0) return `criterion ${bad + 1} lacks its text, level or test`;
   if (!questions.every((q) => text(q?.question) && text(q.recommended)) || (extra && !text(extra))) return 'a question lacks its recommended answer';
-  if (out.checks !== undefined && (!Array.isArray(out.checks) || out.checks.length > 5 || !out.checks.every((c) => text(c?.text, MAX.text) && (c.from === undefined || (Array.isArray(c.from) && c.from.every(Number.isInteger)))))) return 'checks are not 0 to 5 texts';
+  if (out.checks !== undefined && (!Array.isArray(out.checks) || out.checks.length > 5 || !out.checks.every((c) => text(c?.text, MAX.text) && (c.from === undefined || (Array.isArray(c.from) && c.from.every(Number.isInteger)))))) return 'checks are not 0 to 5 { from?, text } with from a list of numbers';
   if (out.verdict === 'ready' ? (!criteria.length && !(out.checks || []).length) || questions.length : !questions.length) return 'the verdict does not match the criteria and questions';
   const owner = ownerLevels(spec);
   if (out.verdict !== 'ready' || !owner.length || !criteria.every((c) => Number.isInteger(c.from))) return '';
@@ -40,7 +40,7 @@ export function refusal(out, extra = '', spec = '') {
   const outside = seen.filter((n) => !(n >= 1 && n <= owner.length));
   if (outside.length) return `from ${outside.join(', ')} names no owner criterion`;
   if (missing.length) return `owner criteria ${missing.join(', ')} are neither a criterion, a check nor held`;
-  const lowered = criteria.filter((c) => owner[c.from - 1] === 'e2e' && c.level !== 'e2e').map((c) => c.from);
+  const lowered = [...criteria.filter((c) => c.level !== 'e2e').map((c) => c.from), ...(out.checks || []).flatMap((c) => c.from || [])].filter((n) => owner[n - 1] === 'e2e');
   if (lowered.length) return `owner criteria ${lowered.join(', ')} lost their e2e level`;
   const unproven = held.filter((h) => !/\S+:\d+/.test(h?.where || '')).map((h) => h?.from);
   return unproven.length ? `held owner criteria ${unproven.join(', ')} cite no file:line that makes them true` : '';
@@ -145,6 +145,7 @@ function selfTest() {
   assert.equal(refusal({ verdict: 'ready', criteria: [from(4), from(4), from(4)], held: [], questions: [], checks: [layout(1), layout(2, 5), layout(3)] }, '', owners), '', 'owner criteria routed to review checks are covered');
   assert.match(refusal({ verdict: 'ready', criteria: [from(4)], held: [], questions: [], checks: [layout(1), layout(2), { text: 'a runner is missing' }] }, '', owners), /owner criteria 3, 5 are neither/, 'a check without from covers no owner criterion');
   assert.match(refusal({ ...trace([from(1, 'e2e')]), checks: [{ from: [7], text: 'x' }] }, '', spec), /from 7 names no owner criterion/);
+  assert.match(refusal({ ...trace([from(3)]), checks: [{ from: [1], text: 'the page shows the player' }] }, '', spec), /owner criteria 1 lost their e2e level/, 'an owner e2e criterion is no review check');
   assert.match(refusal(trace([from(1), from(3)]), '', spec), /owner criteria 1 lost their e2e level/);
   assert.match(refusal(trace([from(1, 'e2e'), from(3)], [{ from: 2, where: 'nowhere' }]), '', spec), /owner criteria 2 cite no file:line/);
   assert.match(comment({ verdict: 'ready', criteria: [ac()] }, sha, '', spec), /Levels: the spec names 2 e2e criteria; this review has 0./);
@@ -219,7 +220,7 @@ function selfTest() {
     status('o/r', 7, { now: 'x', line: note('Wrote it.', 'deliver', 99, stats, '2026-01-02T03:04:05Z') }, { all: () => [{ ...old, body: old.body.replace(at(0), first) }], send: (...a) => sent.push(a), raw: () => '' });
     assert.equal(sent[0][2].body.includes(first), kept, first);
   }
-  console.log(`publish self-test: ${bad.length + 43 + keeps.length} checks passed`);
+  console.log(`publish self-test: ${bad.length + 47 + keeps.length} checks passed`);
 }
 
 const unlabel = (repo, numbers, io) => { for (const n of numbers) try { io.send('DELETE', `repos/${repo}/issues/${n}/labels/needs-human`, {}); } catch { } };

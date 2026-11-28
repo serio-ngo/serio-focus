@@ -35,7 +35,7 @@
 
 | What ships | Count |
 |---|---|
-| Script lines | **1653** across 16 files |
+| Script lines | **1654** across 16 files |
 | Hook events | **3** |
 | Skills | **6** |
 | Subagents | **4** |
