@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- The acceptance report counts the net lines each test file grows by, so a removal task that trims test files no longer fails the 40-lines-per-criterion limit with zero criteria (audioblog#172: `16 for 0`).
 - The tester finds a page element inside the region the behaviour names and matches its text exactly, so a word elsewhere on the page cannot make a locked test fail on correct code (poludzku#12: a page-wide substring match hit body text).
 - A stage runs its shell commands without the `CLAUDECODE` marker, as the gate does (`CLAUDE_ENV_FILE`), so a tool that detects an agent behaves as in CI: Astro 7 no longer starts `astro dev` and `astro preview` as detached background servers, and Playwright's web server no longer exits early and keeps its port.
 - A removal task proves itself with review checks: the tests run deletes or trims the tests, cases and skills those checks name before the lock, so no criterion has to name the removed feature.
