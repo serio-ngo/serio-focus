@@ -145,7 +145,7 @@ function selfTest() {
   assert.match(refusal({ ...trace([from(1, 'e2e')]), checks: [{ from: [7], text: 'x' }] }, '', spec), /from 7 names no owner criterion/);
   assert.match(refusal({ ...trace([from(3)]), checks: [{ from: [1], text: 'the page shows the player' }] }, '', spec), /owner criteria 1 lost their e2e level/, 'an owner e2e criterion is no review check');
   assert.equal(refusal({ ...trace([from(1, 'e2e'), from(3)]), checks: [{ from: [1, 2], text: 'copy is exact' }] }, '', spec), '', 'a check beside an e2e criterion or held lowers nothing');
-  assert.match(refusal(trace([from(1), from(3)]), '', spec), /owner criteria 1 lost their e2e level/);
+  assert.match(refusal({ ...trace([from(1), from(3)]), checks: [{ from: [1], text: 'x' }] }, '', spec), /owner criteria 1 lost their e2e level$/);
   assert.match(refusal(trace([from(1, 'e2e'), from(3)], [{ from: 2, where: 'nowhere' }]), '', spec), /owner criteria 2 cite no file:line/);
   assert.match(comment({ verdict: 'ready', criteria: [ac()] }, sha, '', spec), /Levels: the spec names 2 e2e criteria; this review has 0./);
   assert.equal(refusal({ verdict: 'questions', criteria: [from(1)], held: [], questions: [q] }, '', spec), '');
