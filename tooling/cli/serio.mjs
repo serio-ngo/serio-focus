@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
+import { owners } from '../../plugins/serio-focus/scripts/lib/lifecycle.mjs';
 import { version } from '../../plugins/serio-focus/scripts/lib/runtime.mjs';
 import { PLUGIN, REPO, codexRoles, manifest, markdown, readJsonFile, walk } from './generate.mjs';
 
@@ -262,6 +263,7 @@ function prove() {
   if (head.status === 0 || !head.cases.length || tree.status !== 0 || tree.cases.length) process.exitCode = 1;
 }
 
+const OWNER_FILES = ['.github/CODEOWNERS', 'CODEOWNERS', 'docs/CODEOWNERS'];
 const LABELS = ['spec-review', 'spec-ok', 'needs-human'];
 const adopterSha = () => {
   const sha = process.env.SERIO_RELEASE_SHA || spawnSync('git', ['-C', REPO, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
@@ -276,12 +278,12 @@ const gh = (dir, argv) => spawnSync(...(process.env.SERIO_GH ? [process.execPath
 const adopterFiles = (owner, sha) => ({
   '.github/ISSUE_TEMPLATE/spec.yml': 'name: Spec\ndescription: A task with acceptance criteria\nlabels: [spec-review]\nbody:\n  - type: textarea\n    id: criteria\n    attributes:\n      label: Acceptance criteria\n      description: "AC1 Given ..., When ..., Then ..."\n    validations:\n      required: true\n',
   '.github/CODEOWNERS': `* @${owner}\n`,
-  '.github/workflows/serio-verify.yml': `name: serio-verify\n\non:\n  pull_request:\n\npermissions:\n  contents: read\n  issues: read\n  pull-requests: write\n  packages: read\n\njobs:\n  gate:\n    uses: serio-ngo/serio-focus/.github/workflows/lifecycle-gate.yml@${sha}\n    with:\n      focus_ref: ${sha}\n    secrets: inherit\n`,
+  '.github/workflows/serio-verify.yml': `name: serio-verify\n\non:\n  pull_request:\n\npermissions:\n  contents: read\n  issues: read\n  pull-requests: write\n  packages: read\n\njobs:\n  gate:\n    uses: serio-ngo/serio-focus/.github/workflows/lifecycle-gate.yml@${sha}\n    with:\n      focus_ref: ${sha}\n`,
 });
 const adopterLabels = (dir) => {
   const argv = ['label', 'list', '--json', 'name'];
   const run = gh(dir, [...argv, '--limit', '1000']);
-  try { return JSON.parse(run.stdout).map((label) => label.name); } catch { return []; }
+  try { return JSON.parse(run.stdout).map((label) => label.name.toLowerCase()); } catch { return []; }
 };
 
 function adopterSetup(args) {
@@ -290,7 +292,8 @@ function adopterSetup(args) {
   const dir = path.resolve(args.adopter);
   for (const [file, text] of Object.entries(adopterFiles(args.owner, adopterSha()))) {
     const target = path.join(dir, file);
-    if (existsSync(target)) { console.log(`kept ${target}`); continue; }
+    const held = file === '.github/CODEOWNERS' ? OWNER_FILES.map((f) => path.join(dir, f)).find(existsSync) : undefined;
+    if (held || existsSync(target)) { console.log(`kept ${held || target}`); continue; }
     mkdirSync(path.dirname(target), { recursive: true });
     writeFileSync(target, text, 'utf8');
     console.log(`wrote ${target}`);
@@ -307,13 +310,13 @@ function adopterSetup(args) {
 function adopterDoctor(args) {
   const dir = path.resolve(args.adopter);
   const read = (file) => existsSync(path.join(dir, file)) ? readFileSync(path.join(dir, file), 'utf8') : '';
-  const owners = read('.github/CODEOWNERS');
-  const owner = adopterOwner(args.owner) ?? owners.match(/@([A-Za-z0-9-]+)/)?.[1];
+  const text = read(OWNER_FILES.find((f) => existsSync(path.join(dir, f))) || '.github/CODEOWNERS');
+  const owner = adopterOwner(args.owner) ?? text.match(/@([A-Za-z0-9-]+)/)?.[1];
   const sha = adopterSha();
   const have = adopterLabels(dir);
   const checks = [
     ['spec.yml present', existsSync(path.join(dir, '.github/ISSUE_TEMPLATE/spec.yml')), 'run setup --adopter <dir> --owner <login>'],
-    [`CODEOWNERS names @${owner || '<owner>'}`, !!owner && new RegExp(`^\\*\\s.*@${owner}(\\s|$)`, 'm').test(owners), 'edit .github/CODEOWNERS or pass --owner'],
+    [`CODEOWNERS names @${owner || '<owner>'}`, !!owner && owners(text).has(owner.toLowerCase()), 'edit .github/CODEOWNERS or pass --owner'],
     [`serio-verify.yml pinned to ${sha}`, read('.github/workflows/serio-verify.yml').includes(`@${sha}`) && read('.github/workflows/serio-verify.yml').includes(`focus_ref: ${sha}`), 'run setup or repin the workflow'],
     ...LABELS.map((name) => [`label ${name} exists`, have.includes(name), `gh label create ${name}`]),
   ];

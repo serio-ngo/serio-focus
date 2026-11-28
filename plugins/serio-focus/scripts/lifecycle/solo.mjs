@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import os from 'node:os';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { all, issueOf, one, ownersOf, owns, raw, repoOf, robot, send, specSha, status } from '../lib/lifecycle.mjs';
 
@@ -21,9 +23,15 @@ export const io = {
   spawn: spawnSync,
 };
 
+const childEnv = (env) => ({
+  HOME: env.HOME, PATH: env.PATH,
+  ...Object.fromEntries(['USERPROFILE', 'SystemRoot', 'APPDATA', 'LOCALAPPDATA', 'TEMP', 'TMP'].filter((k) => env[k] !== undefined).map((k) => [k, env[k]])),
+  GH_CONFIG_DIR: path.join(os.tmpdir(), 'serio-solo-no-gh'), GIT_TERMINAL_PROMPT: '0', GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'credential.helper', GIT_CONFIG_VALUE_0: '',
+});
+
 export const launch = (role, task, env, run = io) => {
   const prompt = role === 'test' ? `/serio-focus:write-tests ${task.issue}` : `/serio-focus:deliver task issue #${task.issue} stage ${task.stage}`;
-  return run.spawn('claude', ['-p', prompt], { env: { HOME: env.HOME, PATH: env.PATH } });
+  return run.spawn('claude', ['-p', prompt], { env: childEnv(env) });
 };
 
 export const publicRecord = (raw) => ({
@@ -33,8 +41,10 @@ export const publicRecord = (raw) => ({
 
 export const start = ({ repo, issue, owner }, run = io) => {
   if (!ownersOf(repo, run.raw).has(String(owner).toLowerCase())) throw new Error(`solo: ${owner} is not a code owner`);
-  const task = run.one(`repos/${repo}/issues/${issue}`), base_sha = run.one(`repos/${repo}/commits/HEAD`).sha;
-  const auth = { repo, issue, owner, spec_sha: specSha(task), criteria_sha: criteriaSha(task.body), base_sha, branch: `agent/${issue}-${String(task.title).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}` };
+  const task = run.one(`repos/${repo}/issues/${issue}`);
+  if (!/^\s*AC\d+\b/m.test(task.body || '')) throw new Error(`solo: issue ${issue} has no AC<n> line`);
+  const base_sha = run.one(`repos/${repo}/commits/HEAD`).sha;
+  const auth = { repo, issue, owner, spec_sha: specSha(task), criteria_sha: criteriaSha(task.body), base_sha, branch: `agent/${issue}-${String(task.title).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'task'}` };
   run.send('POST', `repos/${repo}/issues/${issue}/comments`, { body: `<!-- solo v1 spec=${auth.spec_sha} criteria=${auth.criteria_sha} base=${base_sha} owner=${owner} -->` });
   return auth;
 };
@@ -42,11 +52,11 @@ export const start = ({ repo, issue, owner }, run = io) => {
 export const gate = (c, t, run = io) => {
   const rows = (c.criteria || []).map(({ ac, test }) => {
     const ts = (c.tests || []).filter((x) => x.name === test);
-    return { ac, test, result: ts.length ? ts.find((x) => x.result !== 'passed')?.result || 'passed' : 'missing' };
+    return { ac, test, result: ts.length ? (ts.find((x) => x.result !== 'passed') ? ts.find((x) => x.result !== 'passed').result || 'failed' : 'passed') : 'missing' };
   });
   const has = (r) => rows.some((x) => x.result === r);
   const code = [
-    ['actor', c.actor !== t.owner], ['head', c.reviewed !== t.head], ['lock', c.lock !== t.lock],
+    ['source', [t.owner, t.head, t.lock, t.app, t.verifier, t.run].some((v) => v == null)], ['actor', c.actor !== t.owner], ['head', c.reviewed !== t.head], ['lock', c.lock !== t.lock],
     ['source', c.source !== t.app || c.verifier !== t.verifier], ['missing', !rows.length || has('missing')], ['skipped', has('skipped')],
     ['failed', rows.some((x) => x.result !== 'passed')], ['superseded', c.run !== t.run],
   ].find(([, bad]) => bad)?.[0];
@@ -72,11 +82,11 @@ export const advance = (auth, criteria, events, trusted) => {
 };
 
 export const confine = (auth, run) => {
-  const { repo, issue, pr } = auth, ok = [`POST repos/${repo}/issues/${issue}/comments`, `POST repos/${repo}/issues/${pr}/comments`, `PATCH repos/${repo}/pulls/${pr}`];
+  const { repo, issue, pr } = auth, ok = [`POST repos/${repo}/issues/${issue}/comments`, `POST repos/${repo}/issues/${pr}/comments`];
   return {
     one: run.one, all: run.all, raw: run.raw,
     send: (method, path, body) => {
-      if (!ok.includes(`${method} ${path}`)) throw new Error(`solo: publisher refused ${method} ${path}`);
+      if (!ok.includes(`${method} ${path}`) && !(method === 'PATCH' && path === `repos/${repo}/pulls/${pr}` && Object.keys(body || {}).every((k) => k === 'title' || k === 'body'))) throw new Error(`solo: publisher refused ${method} ${path}`);
       return run.send(method, path, body);
     },
     push: (ref) => {
@@ -88,6 +98,7 @@ export const confine = (auth, run) => {
 
 export const resume = ({ repo, number }, run = io) => {
   const pr = run.one(`repos/${repo}/pulls/${number}`), issue = issueOf(pr.head.ref), own = ownersOf(repo, run.raw);
+  if (pr.state === 'closed' || (pr.head.repo && pr.head.repo.full_name !== repo)) throw new Error(`solo: PR ${number} is closed or from a fork`);
   const comments = run.all(`repos/${repo}/issues/${number}/comments?per_page=100`).concat(run.all(`repos/${repo}/issues/${issue}/comments?per_page=100`)).filter((c) => robot(c.user) || owns(c.user, own));
   const marker = comments.map((c) => /<!-- solo v1 spec=(\S+) criteria=(\S+) base=\S+ owner=\S+ -->/.exec(c.body || '')).findLast(Boolean), task = run.one(`repos/${repo}/issues/${issue}`);
   if (!marker || marker[1] !== specSha(task) || marker[2] !== criteriaSha(task.body)) throw new Error(`solo: intent changed; run solo.mjs start ${issue} again`);
@@ -120,9 +131,11 @@ function selfTest() {
   const cf = confine({ repo: 'o/r', issue: 7, branch: 'b' }, { ...fake, spawn: 1 });
   assert.deepEqual(Object.keys(cf).sort(), ['all', 'one', 'push', 'raw', 'send']);
   const seen = []; launch('worker', { issue: 7, stage: 'red' }, { HOME: 'h', PATH: 'p', GH_TOKEN: 'x' }, { spawn: (...a) => seen.push(a) });
-  assert.deepEqual(seen[0][2], { env: { HOME: 'h', PATH: 'p' } });
+  assert.deepEqual(seen[0][2], { env: { HOME: 'h', PATH: 'p', GH_CONFIG_DIR: path.join(os.tmpdir(), 'serio-solo-no-gh'), GIT_TERMINAL_PROMPT: '0', GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'credential.helper', GIT_CONFIG_VALUE_0: '' } });
+  assert.equal(gate(c, {}).ok, false);
+  assert.equal(gate({ ...c, tests: [{ name: 'x' }] }, t).ok, false);
   assert.deepEqual(publicRecord({ stage: 's', token: 't' }), { stage: 's' });
-  console.log('solo self-test: 13 checks passed');
+  console.log('solo self-test: 15 checks passed');
 }
 
 function main() {
