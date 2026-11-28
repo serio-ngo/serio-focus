@@ -40,6 +40,6 @@ Return exactly this object and nothing else:
 ```
 
 - `note` is at most 2 sentences and 280 characters in plain words: the verdict, and the one thing the person must know. Each criterion text, question and recommended answer is at most 600 characters; a test name at most 120, without a backtick or `|`.
-- `ready` carries 0 to 5 criteria and no question, 0 only when the task changes no behaviour a user or caller sees; `questions` carries 1 to 5 questions and the criteria as far as they are known. Criteria are numbered AC1…ACn in order; `from` is the owner's criterion number; every owner criterion is a criterion, a check with its `from`, or in `held` when already true on main.
+- `ready` carries 0 to 5 criteria and no question, 0 only when the task changes no behaviour a user or caller sees, or only removes behaviour whose tests and skills a check names for deletion; `questions` carries 1 to 5 questions and the criteria as far as they are known. Criteria are numbered AC1…ACn in order; `from` is the owner's criterion number; every owner criterion is a criterion, a check with its `from`, or in `held` when already true on main.
 - In a local run publish the object: set it as `STRUCTURED_OUTPUT` and run `node "${CLAUDE_PLUGIN_ROOT}/scripts/lifecycle/publish.mjs" <N>`. In an automated run the workflow publishes it.
 - The developer answers by editing the issue and asks for the review again; `spec-ok` follows a `ready` verdict.
