@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const WRITE = 'Read,Glob,Grep,Edit,Write,Agent,Skill,Bash';
@@ -35,7 +38,14 @@ function selfTest() {
   assert.equal(run('deliver').prompt, '/serio-focus:deliver task issue #7 on pull request #9');
   assert.equal(run('pr-loop').prompt, '/serio-focus:pr-loop 9');
   assert.throws(() => run('nope'), /unknown stage/);
-  console.log('args self-test: 7 checks passed');
+  const dir = mkdtempSync(join(tmpdir(), 'args-')), out = join(dir, 'out'), env = join(dir, 'env');
+  writeFileSync(out, ''); writeFileSync(env, '');
+  spawnSync(process.execPath, [fileURLToPath(import.meta.url)], { env: { ...process.env, STAGE: 'write-tests', ISSUE: '7', TURNS: '30', MODEL: 'm1', GITHUB_OUTPUT: out, GITHUB_ENV: env, RUNNER_TEMP: dir } });
+  assert.ok(readFileSync(out, 'utf8').startsWith('prompt=/serio-focus:write-tests 7\n'), 'main writes the prompt');
+  assert.equal(readFileSync(env, 'utf8'), `CLAUDE_ENV_FILE=${dir}/serio-shell.sh\n`, 'main points CLAUDE_ENV_FILE at the shell file');
+  assert.equal(readFileSync(`${dir}/serio-shell.sh`, 'utf8'), 'unset CLAUDECODE\n', 'the shell file unsets the agent marker');
+  rmSync(dir, { recursive: true, force: true });
+  console.log('args self-test: 10 checks passed');
 }
 
 function main() {
