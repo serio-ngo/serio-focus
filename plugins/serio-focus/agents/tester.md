@@ -15,7 +15,7 @@ You write the failing test before any production code. The behaviour comes in th
 | Test rule | Value |
 |---|---|
 | Name | Exactly the name the prompt gives: the behaviour it proves, never an issue or criterion number |
-| Boundary | Call what a user or caller uses: an export, a route, a page element found by its role, label or text. Never read a source file; never assert how markup is serialised (quotes, attribute order, whitespace) |
+| Boundary | Call what a user or caller uses: an export, a route, a page element found by its role, label or text inside the region the behaviour names (banner, navigation, form, dialog), with exact text matching, so no other text on the page can satisfy or break the assertion. Never read a source file; never assert how markup is serialised (quotes, attribute order, whitespace) |
 | Data | Take expected texts, names and values from the module or file that holds them. A literal is only an input, or the output of a rule the test proves |
 | Place | The existing test file of the boundary; a new file, named after the boundary, only for a new boundary |
 | Lean | One test per behaviour; no comment; no helper or fixture the test does not need |
