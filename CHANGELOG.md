@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- The tester finds a page element inside the region the behaviour names and matches its text exactly, so a word elsewhere on the page cannot make a locked test fail on correct code (poludzku#12: a page-wide substring match hit body text).
 - A stage runs its shell commands without the `CLAUDECODE` marker, as the gate does (`CLAUDE_ENV_FILE`), so a tool that detects an agent behaves as in CI: Astro 7 no longer starts `astro dev` and `astro preview` as detached background servers, and Playwright's web server no longer exits early and keeps its port.
 - A removal task proves itself with review checks: the tests run deletes or trims the tests, cases and skills those checks name before the lock, so no criterion has to name the removed feature.
 - improve merges each serio-focus fix before its rerun and the task's pull request at the end, so a fix to a script that runs from main is proven by an Actions run (owner, 28 November 2026).
