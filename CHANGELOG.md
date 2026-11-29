@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- No file or name in the repository says manifest any more: `plugin.json` is called the plugin file (owner, 29 November 2026).
+
 - `docs/MANIFEST.md` and its generator are removed; nothing counts startup context any more (owner, 29 November 2026).
 - A pull request without a lifecycle task counts only how much each test file grows, so editing or trimming tests no longer fails the 40-lines-per-criterion limit; adding a test case still fails.
 - The suite no longer fails on the size of the startup card (1950 characters) or of an agent or skill description (300 characters) (owner, 29 November 2026).

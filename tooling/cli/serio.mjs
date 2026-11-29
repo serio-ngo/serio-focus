@@ -219,10 +219,10 @@ function release(args) {
   if (!note) fail(`usage: npm run release [${Object.keys(BUMPS).join('|')}] "one-line note" — no note given and no commit to borrow one from`);
   if (spawnSync(process.execPath, ['--test'], { cwd: REPO, stdio: 'inherit' }).status !== 0) fail('the suite is red');
 
-  const manifestPath = path.join(PLUGIN, '.claude-plugin', 'plugin.json');
-  const plugin = readJsonFile(manifestPath);
+  const pluginPath = path.join(PLUGIN, '.claude-plugin', 'plugin.json');
+  const plugin = readJsonFile(pluginPath);
   plugin.version = BUMPS[bump](plugin.version.split('.').map(Number)).join('.');
-  writeJson(manifestPath, plugin);
+  writeJson(pluginPath, plugin);
   const pkgPath = path.join(REPO, 'package.json');
   const pkg = readJsonFile(pkgPath);
   pkg.version = plugin.version;
