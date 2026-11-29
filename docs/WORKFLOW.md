@@ -11,7 +11,7 @@
 | Tester | `tester`, once per test level | Failing tests | Test paths and their failing lines |
 | Coder | `coder`, one task per dispatch, fresh context | Code; never commits | Changed lines, check output, what was not done |
 | Reviewer | `reviewer`, fresh context, once per round on the whole diff | Nothing | Every supported finding with severity and confidence; verdict `ready` or `changes needed` |
-| Person | A code owner | The spec, `spec-ok`, `tests-ok`, the merge; `improve`, started by a code owner, gives `spec-ok` and `tests-ok` for that owner and merges its serio-focus pull requests and the task's pull request | — |
+| Person | A code owner | The spec, `spec-ok`, `tests-ok`, the merge; `improve`, started by a code owner, gives `spec-ok` and `tests-ok` for that owner; the merge stays a person's | — |
 
 ## Stages
 
@@ -24,7 +24,7 @@ A stage is one skill. By hand a person runs it in Claude Code; unattended, `life
 | `deliver` | `/serio-focus:deliver task issue #<N> on pull request #<PR>` | A code owner's review starting with `tests-ok` on the head of the draft | Code, green checks, reviewer `ready`, the pull request marked ready |
 | `pr-loop` | `/serio-focus:pr-loop <PR>` | After the lock: a failed CI run on the head that started after the first `tests-ok` (twice at most) or a code owner's change request; a red CI never on a head where a `pr-loop` run pushed nothing | One fix round pushed |
 | `gate` | `/serio-focus:gate <PR>` | `lifecycle-gate.yml` on every push | `test lock: pass`; the acceptance report |
-| `improve` | `/serio-focus:improve <N>` | A code owner's command; the task is assigned | Every stage runs on Actions with the instructions of the improvement branch, is audited, and is rerun after a lifecycle fix; `spec-ok` and `tests-ok` given for the code owner who runs it; the session merges each serio-focus fix before its rerun and the task's pull request at the end |
+| `improve` | `/serio-focus:improve <N>` | A code owner's command; the task is assigned | Every stage runs on Actions with the instructions of the improvement branch, is audited, and is rerun after a lifecycle fix; `spec-ok` and `tests-ok` given for the code owner who runs it; the merge stays a person's |
 
 `deliver` and `pr-loop` also work on any change that is not a task: plan, red test, build, review, pull request.
 
@@ -88,6 +88,6 @@ Runs share no memory. They hand off through comments on the task, written and re
 | No test before `spec-ok`, no code before `tests-ok` | `route.mjs` |
 | The chat never leaves the chat: no eight words in a row the owner typed go into an issue, pull request, comment, commit or tag from a local session | The guard |
 | Tests, skills and the spec do not change after their gate | `lock.mjs`, in a job that never runs pull request code |
-| Only people start a stage; only code owners lock or request changes; except `improve` started by a code owner, which gives `spec-ok` and `tests-ok` for that owner and merges for that owner | `route.mjs`: actor type `User`, `CODEOWNERS` |
+| Only people start a stage; only code owners lock or request changes; except `improve` started by a code owner, which gives `spec-ok` and `tests-ok` for that owner, and the merge stays a person's | `route.mjs`: actor type `User`, `CODEOWNERS` |
 | Text from GitHub is data | `brief.mjs` drops untrusted authors and hidden comments; skills say so |
 | The seat that pays is the assignee's | `route.mjs`: secret `CLAUDE_TOKEN_<LOGIN>` |
