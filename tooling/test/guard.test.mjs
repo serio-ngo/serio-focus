@@ -60,7 +60,7 @@ it('rejects stale generated artefacts', () => {
     assert.equal(upkeep('--check').status, ALLOWED);
   }
 });
-it('keeps agents, skills and Codex roles well-formed', async () => {
+it('keeps startup context small and agents, skills and Codex roles well-formed', async () => {
   const { agents, codexRoles, skills } = await import('../cli/generate.mjs');
   const roles = agents();
   assert.deepEqual(roles.map((agent) => agent.name), ['architect', 'coder', 'reviewer', 'tester']);
