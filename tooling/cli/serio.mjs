@@ -6,7 +6,7 @@ import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { owners } from '../../plugins/serio-focus/scripts/lib/lifecycle.mjs';
 import { version } from '../../plugins/serio-focus/scripts/lib/runtime.mjs';
-import { PLUGIN, REPO, codexRoles, manifest, markdown, readJsonFile, walk } from './generate.mjs';
+import { PLUGIN, REPO, codexRoles, markdown, readJsonFile, walk } from './generate.mjs';
 
 const CONFIG_DIR = process.env.SERIO_CONFIG_DIR || process.env.CLAUDE_CONFIG_DIR || path.join(homedir(), '.claude');
 const CODEX_AGENTS = path.join(process.env.CODEX_HOME || path.join(homedir(), '.codex'), 'agents');
@@ -142,7 +142,6 @@ function upkeep(args = {}) {
       source: { source: 'local', path: plugin.source }, policy: { installation: 'AVAILABLE', authentication: 'ON_INSTALL' },
       category: 'Productivity' })),
   });
-  pending.set('docs/MANIFEST.md', manifest());
   let touched = 0;
   for (const [file, before] of pending) {
     if (!TEXT.test(file)) continue;

@@ -15,7 +15,7 @@ description: Use when editing tooling/cli/serio.mjs or tooling/cli/generate.mjs,
 |---|---|
 | `read(...parts)` | repo-relative path to UTF-8 text |
 | `readJsonFile(file, fallback?)` | absolute path to parsed JSON; see rules |
-| `skills`, `agents`, `codexRoles`, `startupChars`, `inventory`, `manifest` | generated artefact data from a root |
+| `skills`, `agents`, `codexRoles` | generated artefact data from a root |
 
 ## Rules
 

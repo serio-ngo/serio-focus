@@ -54,7 +54,7 @@ No API key is needed: a run uses the developer's own Claude login, or their toke
 <div align="center">
 <sub>
 
-[CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [docs/WORKFLOW.md](docs/WORKFLOW.md) · [docs/MANIFEST.md](docs/MANIFEST.md) · [Apache-2.0](LICENSE) · Built by [Serio NGO](https://serio.org.pl)
+[CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [docs/WORKFLOW.md](docs/WORKFLOW.md) · [Apache-2.0](LICENSE) · Built by [Serio NGO](https://serio.org.pl)
 
 </sub>
 </div>
