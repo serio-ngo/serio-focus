@@ -104,7 +104,10 @@ function selfTest() {
   assert.equal(record({ repo: 'o/r', number: 1, lock: 'success', note: 'n', revert: path.join(repo, 'revert') }, gh).acceptance, plain.body, 'the gate record holds the posted report');
   assert.deepEqual(strings("'/about' `/en/` '/a/ b' '/c, d' s.replace(/'/gu, '')"), ['/about', '/en'], 'a path ends at its closing quote: text or a regex flag before a space or comma is none');
   rmSync(repo, { recursive: true, force: true });
-  console.log(`acceptance self-test: ${list.length + 16} checks passed`);
+  assert.deepEqual(limits([{ filename: 'tests/a.test.ts', additions: 16, deletions: 69 }], spec('', '')), [], 'a trimmed test file adds no test lines');
+  assert.deepEqual(limits([{ filename: 'tests/a.test.ts', additions: 41, deletions: 0 }], spec('| AC1 | t | unit | `x` |', '1')), ['More than 40 added test lines per criterion: 41 for 1'], 'new test lines count against the criteria');
+  assert.deepEqual(limits([{ filename: 'tests/a.test.ts', additions: 1, deletions: 1 }], ''), ['More than 40 added test lines per criterion: 1 for 0'], 'an edited test outside the lifecycle still counts every added line');
+  console.log(`acceptance self-test: ${list.length + 19} checks passed`);
 }
 
 const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(dir, e.name)) : e.name.endsWith('.xml') ? [path.join(dir, e.name)] : []);
@@ -114,7 +117,7 @@ const limits = (files, review) => {
   const tests = files.filter((f) => LOCKED.test(f.filename) && !CONFIG.test(f.filename) && !/^\.(claude|agents)\//.test(f.filename));
   const found = tests.flatMap((f) => String(f.patch || '').split('\n').flatMap((l) => { const m = /^\+\s*(?:(?:it|test)\(\s*(['"`])(.*?)\1|(?:async\s+)?def\s+(test_\w+))/.exec(l); return m ? [m[2] ?? m[3]] : []; }));
   const lost = [...new Set(found.filter((c) => !named.some((t) => t === c || t.split(' › ').at(-1) === c)))];
-  const added = tests.reduce((sum, f) => sum + (f.additions || 0), 0);
+  const added = tests.reduce((sum, f) => sum + (review && !k ? Math.max(0, (f.additions || 0) - (f.deletions || 0)) : f.additions || 0), 0);
   return [
     ...found.length && !files.some((f) => production(f.filename)) ? ['Tests only: the pull request adds test cases and changes no production file'] : [],
     ...lost.length ? [`Test cases no criterion names: ${lost.map((c) => `\`${cell(c)}\``).join(', ')}`] : [],
