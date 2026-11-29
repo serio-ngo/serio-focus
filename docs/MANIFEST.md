@@ -39,6 +39,6 @@
 | Hook events | **3** |
 | Skills | **6** |
 | Subagents | **4** |
-| Startup context: card, agent and skill descriptions | **~558** tokens, plus the Backlog block: at most 10 lines per group |
+| Startup context: card, agent and skill descriptions | **~487** tokens, plus the Backlog block: at most 10 lines per group |
 | Third-party packages | **0** |
 | Network calls, API keys, model calls | **0** |
