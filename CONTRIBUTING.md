@@ -30,7 +30,7 @@
 | `npm run setup -- --host codex` | Register the local marketplace and install through native Codex commands; review hook trust |
 | `npm run setup -- --host claude` | Register the local marketplace and install through native Claude commands |
 | `npm run install:plugin -- --host codex` | Install this checkout through the native host CLI; restart to load |
-| `npm run upkeep` | regenerate the manifests |
+| `npm run upkeep` | regenerate the plugin files |
 | `npm run upkeep:check` | Fail when generation changes saved artifacts; allow unrelated existing diffs |
 | `npm run verify` | The checks to run before a push; workflow and Markdown lint run in CI only |
 
@@ -48,7 +48,7 @@ npm run release patch "one-line note"
 
 | Rule | Value |
 |---|---|
-| Steps | suite runs, version bumps, manifests regenerate, changelog updates |
+| Steps | suite runs, version bumps, plugin files regenerate, changelog updates |
 | `patch` | a guard bug only |
 | `minor` | any behaviour or default change: new hook, new matcher, new host |
 | Frequency | one release per week at most, batched from `main` |
