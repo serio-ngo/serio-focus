@@ -1,7 +1,6 @@
 ---
 name: improve
-description: Use when a code owner runs one real task through every stage on Actions with instructions from an improvement branch, audits each stage, and fixes defects in the lifecycle itself.
-disable-model-invocation: true
+description: Use when the code owner names improve for a task, typed or in chat, and run it at once. Runs one real task through every stage on Actions with instructions from an improvement branch, audits each stage, and fixes defects in the lifecycle itself.
 argument-hint: "<issue number>"
 ---
 
