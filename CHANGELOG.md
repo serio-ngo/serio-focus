@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- A pull request without a lifecycle task counts only how much each test file grows, so editing or trimming tests no longer fails the 40-lines-per-criterion limit; adding a test case still fails.
+
 - The deliver card has one `Fixes <owner>/<repo>#N` line for every issue the pull request finishes, also on a local pull request for an ops issue, so merging it closes the issue; before, local pull requests only mentioned ops issues and none closed.
 - For a ready review with no criteria, the acceptance report counts the net lines each test file grows by, so a removal task that trims test files no longer fails the 40-lines-per-criterion limit (audioblog#172: `16 for 0`); every other pull request still counts every added test line.
 - The tester finds a page element inside the region the behaviour names and matches its text exactly, so a word elsewhere on the page cannot make a locked test fail on correct code (poludzku#12: a page-wide substring match hit body text).
