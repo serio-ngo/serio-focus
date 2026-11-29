@@ -46,4 +46,6 @@ Fixes #N
 | Not checked | <list> |
 ```
 
+`Fixes #N` is the task. Add one line `Fixes <owner>/<repo>#N` for every other issue the pull request finishes, such as the ops issue a branch `<repo>-<issue>-<slug>` names; a plain mention links the issue but never closes it.
+
 The acceptance report on the pull request lists the test of each criterion, the size and every changed gate file by script; the card repeats none of them.
