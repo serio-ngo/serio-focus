@@ -4,7 +4,7 @@
 
 ## Unreleased
 
-- A local session runs every step itself until the result is verified and ends its turn only for a critical issue or for information it cannot get from the repository, the conversation or its tools (owner, 29 November 2026); a merge and other gates a person owns stay theirs.
+- A local session runs every step itself until the result is verified and ends its turn only while a run it watches is going, at a gate a person owns such as a merge, for a critical issue, or for information it cannot get from the repository, the conversation or its tools (owner, 29 November 2026).
 - For a ready review with no criteria, the acceptance report counts the net lines each test file grows by, so a removal task that trims test files no longer fails the 40-lines-per-criterion limit (audioblog#172: `16 for 0`); every other pull request still counts every added test line.
 - The tester finds a page element inside the region the behaviour names and matches its text exactly, so a word elsewhere on the page cannot make a locked test fail on correct code (poludzku#12: a page-wide substring match hit body text).
 - A stage runs its shell commands without the `CLAUDECODE` marker, as the gate does (`CLAUDE_ENV_FILE`), so a tool that detects an agent behaves as in CI: Astro 7 no longer starts `astro dev` and `astro preview` as detached background servers, and Playwright's web server no longer exits early and keeps its port.
