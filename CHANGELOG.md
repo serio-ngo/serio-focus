@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- The suite no longer fails on the size of the startup card (1950 characters) or of an agent or skill description (300 characters); the manifest still shows the startup token count (owner, 29 November 2026).
 - A local session runs every step itself until the result is verified and ends its turn only while a run it watches is going, at a gate a person owns such as a merge, for a critical issue, or for information it cannot get from the repository, the conversation or its tools (owner, 29 November 2026).
 - The deliver card has one `Fixes <owner>/<repo>#N` line for every issue the pull request finishes, also on a local pull request for an ops issue, so merging it closes the issue; before, local pull requests only mentioned ops issues and none closed.
 - For a ready review with no criteria, the acceptance report counts the net lines each test file grows by, so a removal task that trims test files no longer fails the 40-lines-per-criterion limit (audioblog#172: `16 for 0`); every other pull request still counts every added test line.
