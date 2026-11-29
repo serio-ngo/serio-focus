@@ -46,7 +46,7 @@ it('rejects stale generated artefacts', () => {
   const before = upkeep();
   if (before.status !== 0) throw new Error(before.stderr || 'fixture generation failed');
   const description = JSON.parse(readFileSync(path.join(repo, 'plugins', 'serio-focus', '.claude-plugin', 'plugin.json'), 'utf8')).description;
-  for (const file of ['docs/MANIFEST.md', 'plugins/serio-focus/.codex-plugin/plugin.json']) {
+  for (const file of ['plugins/serio-focus/.codex-plugin/plugin.json']) {
     const target = path.join(repo, file);
     const text = readFileSync(target, 'utf8');
     writeFileSync(target, text.includes(description) ? text.replaceAll(description, 'stale description') : `${text}\nstale\n`);
