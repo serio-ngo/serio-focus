@@ -158,7 +158,7 @@ export function record({ repo, number, dir, tested, lock, note, verifier, run, a
   let xml = [];
   try { xml = walk(dir); } catch { }
   return {
-    repository: repo, pr: Number(number), run, attempt, at: new Date().toISOString(), head_sha: pr.head.sha, tested_sha: tested, reported_sha: /<!-- acceptance v1 sha=(\S+) -->/.exec(body || '')?.[1] || null, verifier,
+    repository: repo, pr: Number(number), run, attempt, at: new Date().toISOString(), head_sha: tested || pr.head.sha, tested_sha: tested, reported_sha: /<!-- acceptance v1 sha=(\S+) -->/.exec(body || '')?.[1] || null, verifier,
     lock: `test lock: ${ok ? 'pass' : 'fail'} - ${note}`, acceptance: body, cases: xml.flatMap((file) => cases(readFileSync(file, 'utf8'))), jobs,
   };
 }
