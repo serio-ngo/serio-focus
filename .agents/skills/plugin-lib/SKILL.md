@@ -20,6 +20,7 @@ description: Use when editing plugins/serio-focus/scripts/lib/ (runtime.mjs, lif
 | Spec | `specSha(issue)`, `specComment`, `specMarker` |
 | Tests lock | `testsOk(body)`, `lockReview`, `lockOf` |
 | Redaction | `redact(text)` — text to text, each secret and e-mail address becomes `[redacted:<kind>]` |
+| Stage effort | `EFFORT` — stage name to the effort level args.mjs passes and publish.mjs records |
 | Status | `statusLog(body)`, `isStatus(comment, own)`, `status(repo, target, update, io)` with `io` `{ all, send, raw }`, `park(repo, number, why)` |
 
 ## Rules

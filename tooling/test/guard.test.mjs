@@ -603,7 +603,7 @@ it('the archive writes one record per run with no release asset and no tool inpu
   const got = decode(puts[0]), text = Buffer.from(puts[0][1].content, 'base64').toString();
   assert.deepEqual(Object.keys(got).sort(), KEYS);
   assert.deepEqual([events.filter((e) => e[0] === 'POST').length, ups.length], [0, 0]);
-  assert.deepEqual([got.eval, got.result, got.gate, got.model, got.effort, got.dropped], [runBase.evaluation, { note: 'Done.' }, null, 'claude-x', null, []]);
+  assert.deepEqual([got.eval, got.result, got.gate, got.model, got.effort, got.dropped], [runBase.evaluation, { note: 'Done.' }, null, 'claude-x', 'high', []]);
   assert.equal(got.plugin, JSON.parse(readFileSync(path.join(PLUGIN, '.claude-plugin', 'plugin.json'), 'utf8')).version);
   assert.equal(got.revision, head.status === 0 ? head.stdout.trim() : null);
   assert.ok(!text.includes('/c/Users/x') && !text.includes('OUTPUT-BODY-1') && !text.includes('THINKING-1'), text);
@@ -614,6 +614,17 @@ it('the archive writes one record per run with no release asset and no tool inpu
   const flow = readFileSync(path.join(REPO, '.github', 'workflows', 'lifecycle-agent.yml'), 'utf8'), job = (name) => flow.split(/^  (?=[a-z]+:\n)/m).find((part) => part.startsWith(`${name}:`));
   assert.match(job('publish'), /owner: serio-ngo\b/);
   assert.match(job('publish'), /repositories: lifecycle-runs\b/);
+});
+it('a stage run passes the effort the stage table names right after its model', async () => {
+  const { build } = await import(new URL('../../plugins/serio-focus/scripts/lifecycle/args.mjs', import.meta.url));
+  const { EFFORT } = await import(new URL('../../plugins/serio-focus/scripts/lib/lifecycle.mjs', import.meta.url));
+  const stages = ['spec-review', 'write-tests', 'deliver', 'pr-loop'];
+  assert.deepEqual(stages.map((stage) => EFFORT?.[stage]), stages.map(() => 'high'));
+  for (const stage of stages) {
+    const { args } = build({ stage, issue: 7, pr: 9, turns: 30, model: 'm1' });
+    assert.equal(args.split('--effort').length, 2, stage);
+    assert.ok(args.includes(`--model m1 --effort ${EFFORT[stage]} `), stage);
+  }
 });
 it('the archived trace counts errors, denials and repeats per tool while trace.mjs keeps each input', async () => {
   const { archive, transcriptFile } = await import(PUBLISH);
