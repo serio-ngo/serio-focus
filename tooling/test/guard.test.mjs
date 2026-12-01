@@ -755,6 +755,13 @@ it('the gate record holds the lock line, every JUnit case and the tests result',
   assert.ok(after >= 0);
   assert.ok(steps.slice(after + 1).some((s) => s.includes('acceptance.mjs') && s.includes('--record') && /^(?:- )?if:.*always\(\)/m.test(s)), steps.join('\n'));
 });
+it('the gate record names the tested commit as its head when the pull request moved on', async () => {
+  const { record } = await import(new URL('../../plugins/serio-focus/scripts/lifecycle/acceptance.mjs', import.meta.url));
+  const repo = { full_name: 'o/r' }, tested = 'abc1234'.padEnd(40, '0');
+  const pr = { number: 5, head: { sha: 'def5678'.padEnd(40, '0'), ref: 'agent/7-sum', repo }, base: { repo } };
+  const got = record({ repo: 'o/r', number: 5, dir: sandbox('record-'), tested, lock: 'success' }, { one: () => pr, all: () => [], raw: () => '' });
+  assert.deepEqual([got.head_sha, got.tested_sha, got.acceptance, got.reported_sha], [tested, tested, 'acceptance: a newer head exists; the run for it writes the report', null]);
+});
 it("the gate archive writes only the gate record under the run's path in the archive repository", async () => {
   const { archive } = await import(PUBLISH);
   const rec = { repository: 'o/r', run: '7', attempt: 2, lock: 'test lock: pass - x', acceptance: null, cases: [], jobs: { tests: 'failure' } };
