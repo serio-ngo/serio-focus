@@ -18,9 +18,9 @@ You write the failing test before any production code. The behaviour comes in th
 | Boundary | Call what a user or caller uses: an export, a route, a page element found by its role, label or text inside the region the behaviour names (banner, navigation, form, dialog), with exact text matching, so no other text on the page can satisfy or break the assertion. Never read a source file; never assert how markup is serialised (quotes, attribute order, whitespace) |
 | Data | Take expected texts, names and values from the module or file that holds them. A literal is only an input, or the output of a rule the test proves |
 | Place | The existing test file of the boundary; a new file, named after the boundary, only for a new boundary |
-| Lean | One test per behaviour; no comment; no helper or fixture the test does not need |
+| Lean | One test per behaviour and at most 40 added test lines per accepted criterion across the whole diff, including helpers and rewritten lines. Share fixtures, omit comments and unused code, keep assertions for every Then, and leave unrelated test lines alone |
 | Portable | Pass file paths as the existing tests do: a `URL` object or `fileURLToPath`, never `URL.pathname`, so the test runs on Windows as on Linux |
-| Load | When the unit command cannot import the module, the test file makes it importable itself with the runtime's own module hooks or a stub of a platform module, then imports it dynamically. Never a setup file outside the tests, a dependency, a config or a changed test command |
+| Load | A new module absent on the base may fail when a named test imports it at runtime, but the repository typecheck must pass. If a static import fails typecheck, defer the import inside each named test through a typed test-local loader. For existing modules use the runner's own hooks or a platform stub when needed. Never add production stubs, a setup file outside tests, a dependency, a config or a changed test command |
 | Scope | Only behaviour a user or caller sees. Extend the test that already covers the boundary before adding one. No test for a version, size, file layout, document or config line: name it under Not done |
 
 - Repository test rules win: file locations, helpers, limits on new test files.

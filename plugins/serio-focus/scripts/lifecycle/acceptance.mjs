@@ -107,22 +107,44 @@ function selfTest() {
   assert.deepEqual(limits([{ filename: 'tests/a.test.ts', additions: 16, deletions: 69 }], spec('', '')), [], 'a trimmed test file adds no test lines');
   assert.deepEqual(limits([{ filename: 'tests/a.test.ts', additions: 41, deletions: 0 }], spec('| AC1 | t | unit | `x` |', '1')), ['More than 40 added test lines per criterion: 41 for 1'], 'new test lines count against the criteria');
   assert.deepEqual(limits([{ filename: 'tests/a.test.ts', additions: 2, deletions: 3 }], ''), [], 'an edited test outside the lifecycle that grows no file adds no test lines');
-  console.log(`acceptance self-test: ${list.length + 19} checks passed`);
+  assert.deepEqual(testBudget(numstat('308\t0\ttests/audio test.ts\0' + '34\t0\t.agents/skills/sound/SKILL.md\0'), 5), { added: 308, cap: 200, failure: 'More than 40 added test lines per criterion: 308 for 5' }, 'the local preflight rejects the same oversized test diff as CI');
+  assert.deepEqual(testBudget(numstat('200\t3\ttests/a.ts\0' + '10\t0\tvitest.config.ts\0'), 5), { added: 200, cap: 200, failure: '' }, 'the budget permits the exact cap and ignores runner configuration');
+  assert.deepEqual(testBudget(numstat('1\t0\t\0tests/old.ts\0tests/new file.ts\0'), 1), { added: 1, cap: 40, failure: '' }, 'a renamed test counts edits at its destination');
+  console.log(`acceptance self-test: ${list.length + 22} checks passed`);
 }
 
 const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(dir, e.name)) : e.name.endsWith('.xml') ? [path.join(dir, e.name)] : []);
 
+const testFiles = (files) => files.filter((f) => LOCKED.test(f.filename) && !CONFIG.test(f.filename) && !/^\.(claude|agents)\//.test(f.filename));
+
+const testBudget = (files, k) => {
+  const added = testFiles(files).reduce((sum, f) => sum + (k ? f.additions || 0 : Math.max(0, (f.additions || 0) - (f.deletions || 0))), 0);
+  const cap = 40 * k;
+  return { added, cap, failure: added > cap ? `More than 40 added test lines per criterion: ${added} for ${k}` : '' };
+};
+
+const numstat = (output) => {
+  const entries = output.split('\0').slice(0, -1), files = [];
+  for (let i = 0; i < entries.length; i++) {
+    const [, additions, deletions, name] = /^(\d+|-)\t(\d+|-)\t([\s\S]*)$/.exec(entries[i]);
+    if (!name) i += 2;
+    const filename = name || entries[i];
+    files.push({ filename, additions: Number(additions) || 0, deletions: Number(deletions) || 0 });
+  }
+  return files;
+};
+
 const limits = (files, review) => {
   const k = specOf(review)?.ac.length || 0, named = [...mapping(review).values()];
-  const tests = files.filter((f) => LOCKED.test(f.filename) && !CONFIG.test(f.filename) && !/^\.(claude|agents)\//.test(f.filename));
+  const tests = testFiles(files);
   const found = tests.flatMap((f) => String(f.patch || '').split('\n').flatMap((l) => { const m = /^\+\s*(?:(?:it|test)\(\s*(['"`])(.*?)\1|(?:async\s+)?def\s+(test_\w+))/.exec(l); return m ? [m[2] ?? m[3]] : []; }));
   const lost = [...new Set(found.filter((c) => !named.some((t) => t === c || t.split(' › ').at(-1) === c)))];
-  const added = tests.reduce((sum, f) => sum + (!k ? Math.max(0, (f.additions || 0) - (f.deletions || 0)) : f.additions || 0), 0);
+  const { failure } = testBudget(tests, k);
   return [
     ...found.length && !files.some((f) => production(f.filename)) ? ['Tests only: the pull request adds test cases and changes no production file'] : [],
     ...lost.length ? [`Test cases no criterion names: ${lost.map((c) => `\`${cell(c)}\``).join(', ')}`] : [],
     ...found.length > k ? [`More test cases than criteria: ${found.length} for ${k}`] : [],
-    ...added > 40 * k ? [`More than 40 added test lines per criterion: ${added} for ${k}`] : [],
+    ...failure ? [failure] : [],
   ];
 };
 
@@ -197,6 +219,16 @@ function revertRuns() {
 
 function main() {
   if (process.argv.includes('--revert')) return revertRuns();
+  if (process.argv.includes('--test-budget')) {
+    const base = flag('--test-budget'), criteria = flag('--criteria');
+    if (!/^[0-9a-f]{7,64}$/.test(base || '') || !/^[0-5]$/.test(criteria || '')) throw Error('usage: --test-budget <base SHA> --criteria <0-5>');
+    const diff = spawnSync('git', ['diff', '--numstat', '-z', '--find-renames', base, '--'], { encoding: 'utf8' });
+    if (diff.status !== 0) throw Error(diff.stderr || 'git diff failed');
+    const got = testBudget(numstat(diff.stdout), Number(criteria));
+    console.log(got.failure || `test budget: ${got.added}/${got.cap} added test lines`);
+    process.exitCode = Number(!!got.failure);
+    return;
+  }
   const [number, dir] = process.argv.slice(2), repo = flag('--repo') || repoOf(), file = flag('--record');
   if (file) {
     const { env } = process;
