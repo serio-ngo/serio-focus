@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { trace as traced } from '../trace.mjs';
 import { scan } from '../lib/gitleaks.mjs';
-import { all, flag, one, park, raw, redact, repoOf, runLink, send, specSha, status, taskOf, TESTS_PARK } from '../lib/lifecycle.mjs';
+import { all, EFFORT, flag, one, park, raw, redact, repoOf, runLink, send, specSha, status, taskOf, TESTS_PARK } from '../lib/lifecycle.mjs';
 
 const SCHEMA = JSON.parse(readFileSync(new URL('../lib/spec-review.schema.json', import.meta.url))), { criteria: C, questions: Q } = SCHEMA.properties;
 const MAX = { text: C.items.properties.text.maxLength, question: Q.items.properties.question.maxLength, recommended: Q.items.properties.recommended.maxLength };
@@ -87,7 +87,7 @@ export function archive({ repo, run, attempt, stage, at, transcript, evaluation 
   const day = new Date(at).toISOString(), file = `runs/${repo}/${day.slice(0, 10)}/${run}-${attempt}-${stage}.json`, api = `repos/${to}/contents/${file}`, rel = `repos/${to}/releases`;
   const rows = transcript ? transcript.split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [], init = rows.find((x) => x.type === 'system' && x.subtype === 'init');
   const count = (l) => l.reduce((o, x) => ({ ...o, [x.tool]: (o[x.tool] || 0) + 1 }), {}), t = transcript ? withDir((dir) => (writeFileSync(join(dir, 't.jsonl'), transcript), traced(join(dir, 't.jsonl')))) : null;
-  const record = { trace: t && { ...t, errors: count(t.errors), denied: count(t.denied), repeats: count(t.repeats) }, eval: evaluation, result: rows.findLast((x) => x.type === 'result')?.structured_output ?? null, gate, revision: evaluation?.revision || rev, plugin, model: null, effort: init?.effort ?? null, dropped: [] };
+  const record = { trace: t && { ...t, errors: count(t.errors), denied: count(t.denied), repeats: count(t.repeats) }, eval: evaluation, result: rows.findLast((x) => x.type === 'result')?.structured_output ?? null, gate, revision: evaluation?.revision || rev, plugin, model: null, effort: init?.effort ?? EFFORT[stage] ?? null, dropped: [] };
   record.model = init?.model ?? record.trace?.models?.[0] ?? null;
   try {
     let hits;

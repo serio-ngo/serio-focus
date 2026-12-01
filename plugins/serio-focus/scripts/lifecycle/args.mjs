@@ -5,6 +5,7 @@ import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { EFFORT } from '../lib/lifecycle.mjs';
 
 const WRITE = 'Read,Glob,Grep,Edit,Write,Agent,Skill,Bash';
 const NOTE = 'End your last message with one line that starts with Note: and holds at most 2 sentences and 280 characters in plain words: what this step did, and the one thing the person must know.';
@@ -21,7 +22,7 @@ export function build({ stage, issue, pr, turns, model }) {
   if (!Object.hasOwn(prompts, stage)) throw new Error(`unknown stage: ${stage}`);
   const review = stage === 'spec-review';
   const extra = review ? `--tools "${READ}" --json-schema '${schema()}'` : `--append-system-prompt "${NOTE}"`;
-  return { prompt: prompts[stage], args: `--max-turns ${turns} --model ${model} --allowedTools "${review ? READ : WRITE}" ${extra}` };
+  return { prompt: prompts[stage], args: `--max-turns ${turns} --model ${model} --effort ${EFFORT[stage]} --allowedTools "${review ? READ : WRITE}" ${extra}` };
 }
 
 function selfTest() {
@@ -29,7 +30,7 @@ function selfTest() {
   const run = (stage) => build({ ...base, stage });
   const wt = run('write-tests');
   assert.equal(wt.prompt, '/serio-focus:write-tests 7');
-  assert.equal(wt.args, `--max-turns 30 --model m1 --allowedTools "${WRITE}" --append-system-prompt "${NOTE}"`);
+  assert.equal(wt.args, `--max-turns 30 --model m1 --effort high --allowedTools "${WRITE}" --append-system-prompt "${NOTE}"`);
   const sr = run('spec-review');
   assert.equal(sr.prompt, '/serio-focus:spec-review 7');
   assert.ok(sr.args.includes('--allowedTools "Read,Glob,Grep"') && sr.args.includes('--tools "Read,Glob,Grep"'));

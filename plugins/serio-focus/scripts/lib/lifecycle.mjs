@@ -17,6 +17,7 @@ export const raw = (path) => { try { return call([path, '-H', 'Accept: applicati
 export const repoOf = () => process.env.GITHUB_REPOSITORY
   || execFileSync('gh', ['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner'], { encoding: 'utf8' }).trim();
 export const flag = (name) => { const i = process.argv.indexOf(name); return i < 0 ? '' : process.argv[i + 1] || ''; };
+export const EFFORT = { 'spec-review': 'high', 'write-tests': 'high', deliver: 'high', 'pr-loop': 'high' };
 
 export const person = (user) => user?.type === 'User';
 export const owners = (text) => new Set([...String(text || '').replace(/#.*$/gm, '').split('\n').filter((line) => /^\s*\*\s/.test(line)).join('\n').matchAll(/(?<=\s)@([A-Za-z0-9-]+)(?![A-Za-z0-9/-])/g)].map((m) => m[1].toLowerCase()));
