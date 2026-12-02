@@ -18,7 +18,7 @@ You write the failing test before any production code. The behaviour comes in th
 | Boundary | Call what a user or caller uses: an export, a route, a page element found by its role, label or text inside the region the behaviour names (banner, navigation, form, dialog), with exact text matching, so no other text on the page can satisfy or break the assertion. Never read a source file; never assert how markup is serialised (quotes, attribute order, whitespace) |
 | Data | Take expected texts, names and values from the module or file that holds them. A literal is only an input, or the output of a rule the test proves |
 | Place | The existing test file of the boundary; a new file, named after the boundary, only for a new boundary |
-| Lean | One test per behaviour; no comment; no helper or fixture the test does not need |
+| Lean | One test per behaviour; no comment; no helper or fixture the test does not need. At most 40 added test lines per criterion; every added test case name matches a criterion. Run only the commands the repository or its CI runs on a pull request; no formatter on lines the task does not change |
 | Portable | Pass file paths as the existing tests do: a `URL` object or `fileURLToPath`, never `URL.pathname`, so the test runs on Windows as on Linux |
 | Load | When the unit command cannot import the module, the test file makes it importable itself with the runtime's own module hooks or a stub of a platform module, then imports it dynamically. Never a setup file outside the tests, a dependency, a config or a changed test command |
 | Scope | Only behaviour a user or caller sees. Extend the test that already covers the boundary before adding one. No test for a version, size, file layout, document or config line: name it under Not done |
