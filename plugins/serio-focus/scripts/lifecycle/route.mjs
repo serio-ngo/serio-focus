@@ -11,13 +11,16 @@ const CAPS = { 'spec-review': [40, 10], 'write-tests': [80, 20], deliver: [160, 
 
 export function route(name, ev, s) {
   const stop = (why, tell) => ({ stop: why, tell });
+  const focus = (n) => {
+    const named = (s.comments?.(n) || []).filter((c) => owns(c.user, s.own)).map((c) => /^<!-- improve v1 focus=(\S+) -->\s*$/m.exec(c.body)?.[1]).filter(Boolean).pop();
+    return /^improve\/[a-z0-9-]+$/.test(named) && s.branch(named) ? named : '';
+  };
   const run = (stage, issue, extra = {}) => {
     const tell = extra.bot ? undefined : extra.pr || issue, login = s.issue(issue).assignees?.[0]?.login;
     if (!s.guarded && !s.private) return stop('the default branch has no ruleset that restricts updates', tell);
     if (!s.own.size) return stop('CODEOWNERS names no person; team owners are not resolved', tell);
     if (!login) return stop('the issue has no assignee', tell);
-    const named = (s.comments?.(issue) || []).filter((c) => owns(c.user, s.own)).map((c) => /^<!-- improve v1 focus=(\S+) -->\s*$/m.exec(c.body)?.[1]).filter(Boolean).pop();
-    return { stage, issue, assignee: login, ...extra, focus: /^improve\/[a-z0-9-]+$/.test(named) && s.branch(named) ? named : '' };
+    return { stage, issue, assignee: login, ...extra, focus: focus(issue) };
   };
   const tests = (n, extra = {}) => {
     const wrote = s.comments(n).filter((c) => robot(c.user)).map((c) => /^<!-- write-tests v1 spec=([0-9a-f]{12}) -->$/.exec(c.body || '')?.[1]).filter(Boolean);
@@ -33,7 +36,11 @@ export function route(name, ev, s) {
   if (name === 'issues' && ev.action === 'labeled') {
     const n = ev.issue.number;
     if (!person(ev.sender) || ev.issue.pull_request) return stop('label is not from a person on an issue');
-    if (ev.label?.name === 'spec-review') return run('spec-review', n, { spec: specSha(s.issue(n)) });
+    if (ev.label?.name === 'spec-review') {
+      const seen = specMarker(s.comments?.(n) || [], s.own)?.sha;
+      if (seen === specSha(s.issue(n)) && !focus(n)) return stop(`the spec text is unchanged since the last spec review (${seen}): edit the spec to review it again`, n);
+      return run('spec-review', n, { spec: specSha(s.issue(n)) });
+    }
     if (ev.label?.name === 'tests-ok') {
       const draft = s.openPulls().find((p) => p.draft && taskOf(p) === n);
       return stop(draft ? `tests-ok is a review on draft pull request #${draft.number}: Review changes, Comment, text tests-ok` : 'tests-ok needs the draft pull request from the tests run first', n);
@@ -107,7 +114,9 @@ function selfTest() {
   const review = (body, state_, who = ada, commit = 'h1') => ({ action: 'submitted', pull_request: pr, review: { user: who, body, state: state_, commit_id: commit } });
   const ci = (over = {}) => ({ action: 'completed', workflow_run: { id: 5, run_attempt: 1, conclusion: 'failure', head_branch: 'agent/7-sum', head_sha: 'h1', head_repository: { full_name: 'o/r' }, html_url: 'u', ...over } });
   const cases = [
-    ['spec-review label', 'issues', label('spec-review'), state(), 'spec-review'],
+    ['spec-review label', 'issues', label('spec-review'), state(), undefined],
+    ['spec-review label after an edit', 'issues', label('spec-review'), state({ issue: () => edited }), 'spec-review'],
+    ['spec-review label on unchanged text in an improve run', 'issues', label('spec-review'), state({ comments: () => [ready, { user: ada, body: '<!-- improve v1 focus=improve/r-7 -->' }], branch: (b) => b === 'improve/r-7' }), 'spec-review'],
     ['spec-ok label', 'issues', label('spec-ok'), state(), 'write-tests'],
     ['label from a bot', 'issues', label('spec-ok', app), state(), undefined],
     ['spec-ok without a review', 'issues', label('spec-ok'), state({ comments: () => [] }), undefined],

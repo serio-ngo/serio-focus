@@ -235,7 +235,7 @@ export function pushed({ repo, number, stage, before, spec, pushedSha, note: tex
   }
   if (stage === 'deliver' && pr && !pr.draft) return;
   if (stage === 'write-tests' && /^Spec defect:/.test(text || '')) {
-    return park(repo, number, `the write-tests run found a spec defect: ${runLink()}. Remove and add the label spec-review; the review reads this note.${why(reason)}`, io);
+    return park(repo, number, `the write-tests run found a spec defect: ${runLink()}. Edit the spec, then remove and add the label spec-review; the review reads this note.${why(reason)}`, io);
   }
   const loop = stage === 'pr-loop' && pr;
   park(repo, loop ? pr.number : number, `the run ended without a new push: ${runLink()} (${stage}).${loop ? ` pr-loop does not start again on head ${head}.` : ''}${why(reason)}`, io);

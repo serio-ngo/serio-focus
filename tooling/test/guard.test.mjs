@@ -827,6 +827,18 @@ it("route names the improvement branch only from a code owner's newest note on a
   assert.deepEqual(focus([note(ada, good)], () => false), empty, 'missing branch');
   assert.deepEqual(focus([note(ada, good), note(ada, 'improve/gone-1')]), empty, 'newest counts');
 });
+it('a spec-review label on the spec text the newest trusted review saw starts nothing and says why', async () => {
+  const lifecycle = new URL('../../plugins/serio-focus/scripts/lifecycle/', import.meta.url);
+  const { route } = await import(new URL('route.mjs', lifecycle));
+  const { owners, specSha } = await import(new URL('../lib/lifecycle.mjs', lifecycle));
+  const ada = { login: 'ada', type: 'User' }, issue = { number: 7, title: 'Sum', body: 'AC1', assignees: [ada] };
+  const sha = specSha(issue), at = '2026-01-01T00:00:00Z';
+  const stopped = { stop: `the spec text is unchanged since the last spec review (${sha}): edit the spec to review it again`, tell: 7 };
+  for (const body of [`<!-- spec-review v1 sha=${sha} verdict=ready ac=1 -->`, `<!-- spec-review v1 sha=${sha} verdict=questions ac= -->`]) {
+    const comments = [{ user: { login: 'github-actions[bot]', type: 'Bot' }, body, created_at: at, updated_at: at }];
+    assert.deepEqual(route('issues', { action: 'labeled', label: { name: 'spec-review' }, sender: ada, issue: { number: 7 } }, { repo: 'o/r', guarded: true, failures: () => [], own: owners('* @ada\n'), issue: () => issue, comments: () => comments, reviews: () => [], pulls: () => [], openPulls: () => [], branch: () => true }), stopped);
+  }
+});
 it('the archive records the instruction revision the agent ran', async () => {
   const { archive, outcome, transcriptFile } = await import(PUBLISH);
   const head = spawnSync('git', ['-C', REPO, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
