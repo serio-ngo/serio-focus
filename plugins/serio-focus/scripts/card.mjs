@@ -14,7 +14,7 @@ export const backlog = (cwd = process.cwd()) => {
   if (g('rev-parse', '--git-dir') === null) return '';
   const lines = (...args) => (g(...args) ?? '').split('\n').filter(Boolean);
   const main = (g('symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD') ?? '').replace(/^origin\//, '') || ['main', 'master'].find((x) => g('rev-parse', '--verify', '--quiet', `refs/heads/${x}`) !== null);
-  const fresh = !g('remote') || g('fetch', '--prune', '--quiet') !== null;
+  const fresh = !g('remote') || g('fetch', '--prune', '--quiet', 'origin') !== null;
   const base = main && g('rev-parse', '--verify', '--quiet', `refs/remotes/origin/${main}`) !== null ? `origin/${main}` : main, deleted = [];
   const current = g('branch', '--show-current'), dirty = Boolean(g('status', '--porcelain')), top = path.resolve(g('rev-parse', '--show-toplevel') ?? cwd);
   const others = (g('worktree', 'list', '--porcelain') ?? '').split('\n\n').filter(Boolean).map((b) => ({ dir: /^worktree (.*)/m.exec(b)?.[1], branch: /^branch refs\/heads\/(.*)/m.exec(b)?.[1] }));
