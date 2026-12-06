@@ -979,7 +979,7 @@ it('the card says the backlog is clear when nothing is open', async () => {
 it('the card gives each local leftover one action', () => {
   const repo = backlogRepo(), wt = path.join(path.dirname(repo), 'wt-dir');
   git(repo, 'branch', 'merged-x');
-  git(repo, 'checkout', '-b', 'own-change'); writeFileSync(path.join(repo, 'c.txt'), 'c\n'); git(repo, 'add', '.'); git(repo, 'commit', '-m', 'c');
+  git(repo, 'checkout', '-b', 'own-change'); writeFileSync(path.join(repo, 'zażółć [c].txt'), 'c\n'); git(repo, 'add', '.'); git(repo, 'commit', '-m', 'c');
   git(repo, 'checkout', 'main'); git(repo, 'worktree', 'add', wt, '-b', 'in-worktree');
   writeFileSync(path.join(repo, 'a.txt'), 'changed\n'); git(repo, 'stash', 'push', '-m', 'wip-stash');
   git(repo, 'checkout', '-b', 'b'); writeFileSync(path.join(repo, 'u.txt'), 'u\n');

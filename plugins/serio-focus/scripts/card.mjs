@@ -23,8 +23,8 @@ export const backlog = (cwd = process.cwd()) => {
   const branches = main || !todo.length ? [] : ['- default branch unknown: run git remote set-head origin --auto'], end = Date.now() + 4000;
   let seen = main ? 0 : todo.length;
   for (; seen < todo.length && branches.length < 10 && Date.now() < end; seen++) {
-    const [b, up, track] = todo[seen], files = g('diff', '--name-only', `${base}...${b}`);
-    if (files !== null && (!files || g('diff', '--quiet', base, b, '--', ...files.split('\n')) !== null)) { if (b !== current) g('branch', '-D', b) === null ? branches.push(`- ${b}: delete: merged`) : deleted.push(b); }
+    const [b, up, track] = todo[seen], files = g('diff', '-z', '--no-renames', '--name-only', `${base}...${b}`);
+    if (files !== null && (!files || g('--literal-pathspecs', 'diff', '--quiet', base, b, '--', ...files.split('\0').filter(Boolean)) !== null)) { if (b !== current) g('branch', '-D', b) === null ? branches.push(`- ${b}: delete: merged`) : deleted.push(b); }
     else branches.push(`- ${b}: ${!up || /gone|ahead/.test(track) ? 'push and ' : ''}open a pull request unless one is open`);
   }
   if (seen < todo.length) branches.push(`- and ${todo.length - seen} more branches to check`);
