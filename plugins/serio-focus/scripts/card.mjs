@@ -14,7 +14,7 @@ export const backlog = (cwd = process.cwd()) => {
   if (g('rev-parse', '--git-dir') === null) return '';
   const lines = (...args) => (g(...args) ?? '').split('\n').filter(Boolean);
   const main = (g('symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD') ?? '').replace(/^origin\//, '') || ['main', 'master'].find((x) => g('rev-parse', '--verify', '--quiet', `refs/heads/${x}`) !== null);
-  if (g('remote')) g('fetch', '--prune', '--quiet');
+  const fresh = !g('remote') || g('fetch', '--prune', '--quiet') !== null;
   const base = main && g('rev-parse', '--verify', '--quiet', `refs/remotes/origin/${main}`) !== null ? `origin/${main}` : main, deleted = [];
   const current = g('branch', '--show-current'), dirty = Boolean(g('status', '--porcelain')), top = path.resolve(g('rev-parse', '--show-toplevel') ?? cwd);
   const others = (g('worktree', 'list', '--porcelain') ?? '').split('\n\n').filter(Boolean).map((b) => ({ dir: /^worktree (.*)/m.exec(b)?.[1], branch: /^branch refs\/heads\/(.*)/m.exec(b)?.[1] }));
@@ -24,7 +24,7 @@ export const backlog = (cwd = process.cwd()) => {
   let seen = main ? 0 : todo.length;
   for (; seen < todo.length && branches.length < 10 && Date.now() < end; seen++) {
     const [b, up, track] = todo[seen], files = g('diff', '-z', '--no-renames', '--name-only', `${base}...${b}`);
-    if (files !== null && (!files || g('--literal-pathspecs', 'diff', '--quiet', base, b, '--', ...files.split('\0').filter(Boolean)) !== null)) { if (b !== current) g('branch', '-D', b) === null ? branches.push(`- ${b}: delete: merged`) : deleted.push(b); }
+    if (files !== null && (!files || g('--literal-pathspecs', 'diff', '--quiet', base, b, '--', ...files.split('\0').filter(Boolean)) !== null)) { if (b !== current) !fresh || g('branch', '-D', b) === null ? branches.push(`- ${b}: delete: merged`) : deleted.push(b); }
     else branches.push(`- ${b}: ${!up || /gone|ahead/.test(track) ? 'push and ' : ''}open a pull request unless one is open`);
   }
   if (seen < todo.length) branches.push(`- and ${todo.length - seen} more branches to check`);
