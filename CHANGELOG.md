@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- The session card fetches with prune, deletes local branches whose work is already on the default branch and names them, and tells the agent to report what each leftover holds before it finishes or rejects it (ops#187).
+
 - No file or name in the repository says manifest any more: `plugin.json` is called the plugin file (owner, 29 November 2026).
 
 - `docs/MANIFEST.md` and its generator are removed; nothing counts startup context any more (owner, 29 November 2026).

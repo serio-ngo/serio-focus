@@ -960,7 +960,7 @@ it('the spec review comment names fewer e2e criteria than the spec labels', asyn
   assert.ok(body(['e2e', 'e2e', 'unit'], three).includes('Levels: the spec names 3 e2e criteria; this review has 2.'));
   for (const [levels, s] of [[['e2e', 'e2e', 'e2e'], three], [['e2e', 'unit'], spec('Given a, When b, Then c. Level: unit')], [['e2e', 'unit'], wording]]) assert.deepEqual(body(levels, s).filter((l) => l.startsWith('Levels:')), []);
 });
-const RULE = "Backlog first: finish or reject each item above before new work. An item that waits only for a person does not block. Never change a branch, worktree or file that a running session uses.";
+const RULE = "Backlog first: tell the user what each item above holds, then finish or reject it before new work. An item that waits only for a person does not block. Never change a branch, worktree or file that a running session uses.";
 const git = (cwd, ...args) => { const run = spawnSync('git', args, { cwd, encoding: 'utf8' }); if (run.status !== 0) throw new Error(run.stderr); return run.stdout; };
 const backlogRepo = () => {
   const dir = path.join(sandbox('backlog-'), 'repo'); mkdirSync(dir);
@@ -985,7 +985,7 @@ it('the card gives each local leftover one action', () => {
   git(repo, 'checkout', '-b', 'b'); writeFileSync(path.join(repo, 'u.txt'), 'u\n');
   const run = runCard(repo), lines = run.stdout.split('\n');
   const once = (name, action) => { const hits = lines.filter((line) => line.includes(name)); assert.equal(hits.length, 1, `${name}: ${run.stdout}`); assert(hits[0].includes(action), hits[0]); };
-  once('- b: ', 'commit and push to b'); once('merged-x', 'delete: merged'); once('own-change', 'push and open a pull request');
+  once('- b: ', 'commit and push to b'); once('merged-x', 'Deleted merged branches: merged-x'); assert.equal(spawnSync('git', ['rev-parse', '--verify', '--quiet', 'refs/heads/merged-x'], { cwd: repo }).status, 1); once('own-change', 'push and open a pull request');
   once('wt-dir', 'remove when no session uses it'); once('wip-stash', 'apply to its branch or drop');
   assert.equal(lines.filter((line) => line.includes('in-worktree')).length, 0, run.stdout);
   assert(run.stdout.endsWith(`${RULE}\n`), run.stdout);
