@@ -10,7 +10,7 @@ const zero = () => ({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
 const add = (to, from) => { for (const k in from) to[k] = (to[k] || 0) + from[k]; };
 
 function read(file) {
-  const out = { turns: 0, durationMs: 0, calls: {}, tokens: zero(), models: [], errors: [], denied: [], repeats: [] };
+  const out = { turns: 0, durationMs: 0, calls: {}, tokens: zero(), models: [], errors: [], denied: [], failures: [], repeats: [] };
   const failed = [], refused = new Set(), turns = new Set(), uses = new Map(), counts = new Map(), stamps = [];
   let lines = [];
   try { lines = readFileSync(file, 'utf8').split(/\r?\n/); } catch { }
@@ -35,7 +35,7 @@ function read(file) {
       } else if (part?.type === 'tool_result' && part.is_error && uses.has(part.tool_use_id)) {
         const { tool, input } = uses.get(part.tool_use_id);
         if (row.toolDenialKind) { out.denied.push({ tool, input: input.slice(0, 200) }); refused.add(part.tool_use_id); }
-        else failed.push([part.tool_use_id, { tool, input: input.slice(0, 200) }]);
+        else failed.push([part.tool_use_id, { tool, input: input.slice(0, 200) }, { tool, error: (Array.isArray(part.content) ? part.content.map((c) => c?.text ?? '').join('') : String(part.content ?? '')).slice(0, 200) }]);
       }
     }
     if (row?.type === 'result') for (const d of Array.isArray(row.permission_denials) ? row.permission_denials : []) {
@@ -44,7 +44,9 @@ function read(file) {
       out.denied.push({ tool: d?.tool_name, input: JSON.stringify(d?.tool_input ?? null).slice(0, 200) });
     }
   }
-  out.errors = failed.filter(([id]) => !refused.has(id)).map(([, e]) => e);
+  const kept = failed.filter(([id]) => !refused.has(id));
+  out.errors = kept.map(([, e]) => e);
+  out.failures = kept.map(([, , f]) => f);
   out.turns = turns.size;
   if (stamps.length) out.durationMs = stamps[stamps.length - 1] - stamps[0];
   for (const [key, times] of counts) {
@@ -69,7 +71,7 @@ export function trace(file) {
     totals.turns += a.turns;
     add(totals.calls, a.calls);
     add(totals.tokens, a.tokens);
-    for (const k of ['errors', 'denied', 'repeats']) out[k].push(...a[k]);
+    for (const k of ['errors', 'denied', 'failures', 'repeats']) out[k].push(...a[k]);
   }
   return { ...out, totals };
 }

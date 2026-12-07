@@ -14,6 +14,7 @@ description: Use when editing plugins/serio-focus/scripts/trace.mjs or receipt.m
 | `tokens` | `{ input, output, cacheRead, cacheWrite }` |
 | `models` | list of model names |
 | `errors`, `denied` | list of `{ tool, input }` |
+| `failures` | list of `{ tool, error }`: each failed call that is not a refusal, `error` the first 200 characters of its result text, text parts joined |
 | `repeats` | list of `{ tool, input, times }` |
 | `agents` | list of `{ type, model, turns, calls, tokens }` |
 | `totals` | `{ turns, calls, tokens }` |
