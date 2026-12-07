@@ -115,9 +115,10 @@ const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => e
 const limits = (files, review) => {
   const k = specOf(review)?.ac.length || 0, named = [...mapping(review).values()];
   const tests = files.filter((f) => LOCKED.test(f.filename) && !CONFIG.test(f.filename) && !/^\.(claude|agents)\//.test(f.filename));
-  const found = tests.flatMap((f) => String(f.patch || '').split('\n').flatMap((l) => { const m = /^\+\s*(?:(?:it|test)\(\s*(['"`])(.*?)\1|(?:async\s+)?def\s+(test_\w+))/.exec(l); return m ? [m[2] ?? m[3]] : []; }));
+  const seen = tests.flatMap((f) => String(f.patch || '').split('\n').flatMap((l) => { const m = /^([+-])\s*(?:(?:it|test)\(\s*(['"`])(.*?)\2|(?:async\s+)?def\s+(test_\w+))/.exec(l); return m ? [[m[1], m[3] ?? m[4]]] : []; }));
+  const found = seen.filter(([s, c]) => s === '+' && !seen.some(([r, d]) => r === '-' && d === c)).map(([, c]) => c);
   const lost = [...new Set(found.filter((c) => !named.some((t) => t === c || t.split(' › ').at(-1) === c)))];
-  const added = tests.reduce((sum, f) => sum + (!k ? Math.max(0, (f.additions || 0) - (f.deletions || 0)) : f.additions || 0), 0);
+  const added = tests.reduce((sum, f) => sum + Math.max(0, (f.additions || 0) - (f.deletions || 0)), 0);
   return [
     ...found.length && !files.some((f) => production(f.filename)) ? ['Tests only: the pull request adds test cases and changes no production file'] : [],
     ...lost.length ? [`Test cases no criterion names: ${lost.map((c) => `\`${cell(c)}\``).join(', ')}`] : [],
