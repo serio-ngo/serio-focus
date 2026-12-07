@@ -964,27 +964,14 @@ it('acceptance fails added test cases without product code, without a criterion 
   const plain = await run('fix/x', src);
   assert.equal(plain.ok, true);
   assert.ok(!/no criterion names|More test cases|More than 40/.test(plain.body), plain.body);
-});
-const acceptRun = async (...files) => {
-  const { accept } = await import(new URL('../../plugins/serio-focus/scripts/lifecycle/acceptance.mjs', import.meta.url));
-  const { comment } = await import(PUBLISH);
-  const bot = { login: 'github-actions[bot]', type: 'Bot' }, own = { full_name: 'o/r' };
-  const review = { user: bot, created_at: 't', updated_at: 't', body: comment({ verdict: 'ready', criteria: [{ id: 1, text: 'Given 2 and 3, When Add, Then 5', level: 'unit', test: 'new case' }], questions: [] }, 'abcdef123456') };
-  const pr = { number: 9, additions: 1, deletions: 0, changed_files: files.length, head: { sha: 'h'.padEnd(40, '0'), ref: 'agent/7-x', repo: own }, base: { repo: own } };
-  const io = { one: () => pr, all: (url) => url.includes('/files') ? files : [review], raw: () => '', send: () => {} };
-  return (await accept({ repo: 'o/r', number: 9, dir: sandbox('added-'), tested: '', lock: '', link: '', post: false }, io)).body.split('\n');
-};
-const prodFile = { filename: 'src/a.mjs', additions: 1, deletions: 0, patch: '+x();' };
-it('acceptance treats a test case whose name the pull request removes and adds again as an existing test', async () => {
-  const old = "-test('existing case', () => {";
-  const rewrap = await acceptRun(prodFile, { filename: 'tests/a.test.ts', additions: 2, deletions: 1, patch: [old, "+test('existing case',", '+() => {'].join('\n') });
-  assert.deepEqual(rewrap.filter((l) => /^(Test cases no criterion names|More test cases than criteria)/.test(l)), []);
-  const moved = await acceptRun(prodFile, { filename: 'tests/a.test.ts', additions: 0, deletions: 1, patch: old }, { filename: 'tests/b.test.ts', additions: 1, deletions: 0, patch: "+test('existing case', () => {" });
-  assert.deepEqual(moved.filter((l) => l.startsWith('Test cases no criterion names')), []);
-});
-it('acceptance counts the growth of each test file against the criteria', async () => {
-  const lines = await acceptRun(prodFile, { filename: 'tests/a.test.ts', additions: 100, deletions: 80, patch: [...Array(100).fill('+x();'), ...Array(80).fill('-y();')].join('\n') });
-  assert.deepEqual(lines.filter((l) => l.startsWith('More than 40 added test lines per criterion')), []);
+  const old = "-it('divides', () => {", file = (filename, patch, deletions = 0) => ({ filename, additions: patch.length - deletions, deletions, patch: patch.join('\n') });
+  const rewrap = await run('agent/7-sum', src, file('tests/a.test.ts', [old, "+it('divides',", '+() => {'], 1));
+  assert.ok(!/no criterion names|More test cases/.test(rewrap.body), rewrap.body);
+  const moved = await run('agent/7-sum', src, file('tests/a.test.ts', [old], 1), file('tests/b.test.ts', [divides]));
+  assert.ok(!moved.body.includes('no criterion names'), moved.body);
+  assert.ok((await run('agent/7-sum', src, file('tests/a.test.ts', [old, divides, divides], 1))).lines.includes('Test cases no criterion names: `divides`'));
+  const grown = await run('agent/7-sum', src, file('tests/a.test.ts', [...Array(100).fill('+x();'), ...Array(80).fill('-y();')], 80));
+  assert.ok(!grown.body.includes('More than 40'), grown.body);
 });
 it('the spec review comment names fewer e2e criteria than the spec labels', async () => {
   const { comment } = await import(PUBLISH);

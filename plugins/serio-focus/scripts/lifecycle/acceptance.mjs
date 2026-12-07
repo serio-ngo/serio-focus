@@ -116,7 +116,8 @@ const limits = (files, review) => {
   const k = specOf(review)?.ac.length || 0, named = [...mapping(review).values()];
   const tests = files.filter((f) => LOCKED.test(f.filename) && !CONFIG.test(f.filename) && !/^\.(claude|agents)\//.test(f.filename));
   const seen = tests.flatMap((f) => String(f.patch || '').split('\n').flatMap((l) => { const m = /^([+-])\s*(?:(?:it|test)\(\s*(['"`])(.*?)\2|(?:async\s+)?def\s+(test_\w+))/.exec(l); return m ? [[m[1], m[3] ?? m[4]]] : []; }));
-  const found = seen.filter(([s, c]) => s === '+' && !seen.some(([r, d]) => r === '-' && d === c)).map(([, c]) => c);
+  const gone = seen.filter(([s]) => s === '-').map(([, c]) => c);
+  const found = seen.filter(([s, c]) => s === '+' && !(gone.includes(c) && gone.splice(gone.indexOf(c), 1))).map(([, c]) => c);
   const lost = [...new Set(found.filter((c) => !named.some((t) => t === c || t.split(' › ').at(-1) === c)))];
   const added = tests.reduce((sum, f) => sum + Math.max(0, (f.additions || 0) - (f.deletions || 0)), 0);
   return [
