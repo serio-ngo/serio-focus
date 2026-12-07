@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- improve proves a `spec-review` edit with one run, and a second only when its verdict differs from the last run before the edit; other stages keep three runs in a row (owner, 7 December 2026).
+
 - The session card fetches with prune, deletes local branches whose work is already on the default branch and names them, and tells the agent to report what each leftover holds before it finishes or rejects it (ops#187).
 
 - No file or name in the repository says manifest any more: `plugin.json` is called the plugin file (owner, 29 November 2026).
