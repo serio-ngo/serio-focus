@@ -969,7 +969,6 @@ it('acceptance fails added test cases without product code, without a criterion 
   assert.ok(!/no criterion names|More test cases/.test(rewrap.body), rewrap.body);
   const moved = await run('agent/7-sum', src, file('tests/a.test.ts', [old], 1), file('tests/b.test.ts', [divides]));
   assert.ok(!moved.body.includes('no criterion names'), moved.body);
-  assert.ok((await run('agent/7-sum', src, file('tests/a.test.ts', [old, divides, divides], 1))).lines.includes('Test cases no criterion names: `divides`'));
   const grown = await run('agent/7-sum', src, file('tests/a.test.ts', [...Array(100).fill('+x();'), ...Array(80).fill('-y();')], 80));
   assert.ok(!grown.body.includes('More than 40'), grown.body);
 });
