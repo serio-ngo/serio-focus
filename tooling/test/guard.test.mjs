@@ -590,7 +590,7 @@ const lifecycleIo = ({ releases = [], fresh = false, put, createFails, scan = ()
 const errRows = [
   { type: 'system', subtype: 'init', model: 'claude-x' },
   { type: 'assistant', message: { id: 'm1', model: 'claude-x', content: [{ type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'cd /c/Users/x/Repos && ls' } }, { type: 'tool_use', id: 't2', name: 'Read', input: { file_path: 'a.md' } }] } },
-  { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't1', is_error: true, content: 'OUTPUT-BODY-1' }] } },
+  { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't1', is_error: true, content: 'FAIL-BODY-1' }, { type: 'tool_result', tool_use_id: 't2', content: 'OUTPUT-BODY-1' }] } },
   { type: 'assistant', message: { id: 'm2', model: 'claude-x', content: [{ type: 'thinking', thinking: 'THINKING-1' }, { type: 'tool_use', id: 't3', name: 'Read', input: { file_path: 'a.md' } }] } },
   { type: 'result', subtype: 'success', num_turns: 1, result: 'Done.', structured_output: { note: 'Done.' } }];
 it('the archive writes one record per run with no release asset and no tool input', async () => {
@@ -606,7 +606,7 @@ it('the archive writes one record per run with no release asset and no tool inpu
   assert.deepEqual([got.eval, got.result, got.gate, got.model, got.effort, got.dropped], [runBase.evaluation, { note: 'Done.' }, null, 'claude-x', 'high', []]);
   assert.equal(got.plugin, JSON.parse(readFileSync(path.join(PLUGIN, '.claude-plugin', 'plugin.json'), 'utf8')).version);
   assert.equal(got.revision, head.status === 0 ? head.stdout.trim() : null);
-  assert.ok(!text.includes('/c/Users/x') && !text.includes('THINKING-1'), text);
+  assert.ok(!text.includes('/c/Users/x') && !text.includes('OUTPUT-BODY-1') && !text.includes('THINKING-1'), text);
   const gate = lifecycleIo({ fresh: true });
   await archive({ repo: 'o/r', run: 7, attempt: 2, stage: 'gate', at: runBase.at, gate: { lock: 'x' }, isPrivate: true, to: LR }, gate.io);
   assert.deepEqual(Object.keys(decode(gate.puts[0])).sort(), KEYS);

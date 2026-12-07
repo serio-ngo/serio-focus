@@ -7,7 +7,7 @@
 - The acceptance limits count a test case whose name the pull request also removes as an existing test, and count each test file's growth with or without criteria, so rewrapped, moved or trimmed tests no longer fail them; the tester's rules name both limits (serio-focus#168).
 - Each archived run record keeps `trace.failures`: the tool and the first 200 characters of each failed call's result text, next to the per-tool counts (serio-focus#169).
 - write-tests runs the unit and e2e commands after `mkdir -p junit`, as the gate does, so a JUnit reporter no longer fails on a missing folder (serio-focus#169 write-tests run 47780665597).
-- improve proves a `spec-review` edit with one run, and a second only when its verdict differs from the last run before the edit; other stages keep three runs in a row (owner, 7 December 2026).
+- improve proves a `spec-review` edit with one run, and a second only when its verdict differs from the last run before the edit; `deliver` keeps three runs in a row (owner, 7 December 2026).
 
 - The session card fetches with prune, deletes local branches whose work is already on the default branch and names them, and tells the agent to report what each leftover holds before it finishes or rejects it (ops#187).
 
