@@ -590,7 +590,7 @@ const lifecycleIo = ({ releases = [], fresh = false, put, createFails, scan = ()
 const errRows = [
   { type: 'system', subtype: 'init', model: 'claude-x' },
   { type: 'assistant', message: { id: 'm1', model: 'claude-x', content: [{ type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'cd /c/Users/x/Repos && ls' } }, { type: 'tool_use', id: 't2', name: 'Read', input: { file_path: 'a.md' } }] } },
-  { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't1', is_error: true, content: 'OUTPUT-BODY-1' }] } },
+  { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't1', is_error: true, content: 'FAIL-BODY-1' }, { type: 'tool_result', tool_use_id: 't2', content: 'OUTPUT-BODY-1' }] } },
   { type: 'assistant', message: { id: 'm2', model: 'claude-x', content: [{ type: 'thinking', thinking: 'THINKING-1' }, { type: 'tool_use', id: 't3', name: 'Read', input: { file_path: 'a.md' } }] } },
   { type: 'result', subtype: 'success', num_turns: 1, result: 'Done.', structured_output: { note: 'Done.' } }];
 it('the archive writes one record per run with no release asset and no tool input', async () => {
@@ -640,6 +640,21 @@ it('the archived trace counts errors, denials and repeats per tool while trace.m
   const cli = JSON.parse(spawnSync(process.execPath, [script('trace.mjs'), file], { encoding: 'utf8' }).stdout);
   assert.ok(cli.errors[0].input.includes('cd /c/Users/x/Repos'), JSON.stringify(cli.errors));
   assert.ok(cli.repeats[0].input.includes('a.md'), JSON.stringify(cli.repeats));
+});
+it('the archived trace lists each failed call with its tool and the start of its result text', async () => {
+  const { archive, transcriptFile } = await import(PUBLISH);
+  const msg = 'Output does not match the schema: verdict';
+  const failures = async (name, content) => {
+    const { io, puts } = lifecycleIo();
+    await archive({ ...runBase, transcript: transcriptFile([
+      { type: 'assistant', message: { id: 'm1', content: [{ type: 'tool_use', id: 't1', name, input: {} }] } },
+      { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't1', is_error: true, content }] } }]) }, io);
+    return decode(puts[0]).trace;
+  };
+  const first = await failures('StructuredOutput', msg);
+  assert.deepEqual([first.failures, first.errors], [[{ tool: 'StructuredOutput', error: msg }], { StructuredOutput: 1 }]);
+  assert.deepEqual((await failures('Bash', 'a'.repeat(200) + 'b'.repeat(300))).failures[0], { tool: 'Bash', error: 'a'.repeat(200) });
+  assert.deepEqual((await failures('StructuredOutput', [{ type: 'text', text: msg }])).failures, [{ tool: 'StructuredOutput', error: msg }]);
 });
 it('an archive write sweeps assets past the retention and makes no other release call', async () => {
   const { archive, transcriptFile } = await import(PUBLISH);
@@ -949,6 +964,13 @@ it('acceptance fails added test cases without product code, without a criterion 
   const plain = await run('fix/x', src);
   assert.equal(plain.ok, true);
   assert.ok(!/no criterion names|More test cases|More than 40/.test(plain.body), plain.body);
+  const old = "-it('divides', () => {", file = (filename, patch, deletions = 0) => ({ filename, additions: patch.length - deletions, deletions, patch: patch.join('\n') });
+  const rewrap = await run('agent/7-sum', src, file('tests/a.test.ts', [old, "+it('divides',", '+() => {'], 1));
+  assert.ok(!/no criterion names|More test cases/.test(rewrap.body), rewrap.body);
+  const moved = await run('agent/7-sum', src, file('tests/a.test.ts', [old], 1), file('tests/b.test.ts', [divides]));
+  assert.ok(!moved.body.includes('no criterion names'), moved.body);
+  const grown = await run('agent/7-sum', src, file('tests/a.test.ts', [...Array(100).fill('+x();'), ...Array(80).fill('-y();')], 80));
+  assert.ok(!grown.body.includes('More than 40'), grown.body);
 });
 it('the spec review comment names fewer e2e criteria than the spec labels', async () => {
   const { comment } = await import(PUBLISH);
