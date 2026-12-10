@@ -28,7 +28,7 @@ on:
       e2e_setup:
         description: Command that installs the e2e browsers; empty skips it
         type: string
-        default: if ls playwright.config.* >/dev/null 2>&1; then npx playwright install $([ "$RUNNER_ENVIRONMENT" = github-hosted ] && echo --with-deps) chromium; fi
+        default: if ls playwright.config.* >/dev/null 2>&1; then npx playwright install chromium; fi
       e2e:
         description: Command that runs the e2e tests; empty skips it
         type: string
