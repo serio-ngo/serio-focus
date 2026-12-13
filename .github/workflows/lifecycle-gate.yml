@@ -80,6 +80,7 @@ jobs:
           COMMAND: ${{ inputs.e2e }}
           PLAYWRIGHT_JUNIT_OUTPUT_FILE: junit/e2e.xml
           PLAYWRIGHT_JUNIT_OUTPUT_NAME: junit/e2e.xml
+          PROOF_DIR: ${{ runner.temp }}/proof
         run: bash -c "$COMMAND"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
@@ -87,12 +88,21 @@ jobs:
           name: junit
           path: junit
           if-no-files-found: ignore
+          retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
           name: e2e-traces
           path: test-results
           if-no-files-found: ignore
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: proof
+          path: ${{ runner.temp }}/proof
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Revert check
         if: ${{ !cancelled() && github.event_name == 'pull_request' && !github.event.pull_request.draft }}
         continue-on-error: true
@@ -114,6 +124,7 @@ jobs:
           name: revert
           path: revert
           if-no-files-found: ignore
+          retention-days: 7
 
   control:
     name: lock and acceptance
@@ -145,6 +156,46 @@ jobs:
         with:
           name: revert
           path: ${{ runner.temp }}/revert
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        continue-on-error: true
+        with:
+          name: proof
+          path: ${{ runner.temp }}/proof
+      - name: Pick screenshots
+        continue-on-error: true
+        run: node plugins/serio-focus/scripts/lifecycle/acceptance.mjs --proof "$PR" "$RUNNER_TEMP/proof" "$RUNNER_TEMP/picked"
+      - id: proof1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/picked/1.png
+          archive: false
+          if-no-files-found: ignore
+          retention-days: 7
+      - id: proof2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/picked/2.png
+          archive: false
+          if-no-files-found: ignore
+          retention-days: 7
+      - id: proof3
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/picked/3.png
+          archive: false
+          if-no-files-found: ignore
+          retention-days: 7
+      - id: proof4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/picked/4.png
+          archive: false
+          if-no-files-found: ignore
+          retention-days: 7
       - id: lock
         name: Test lock
         run: node plugins/serio-focus/scripts/lifecycle/lock.mjs "$PR"
@@ -154,6 +205,10 @@ jobs:
           LOCK_NOTE: ${{ steps.lock.outputs.note }}
           RESULTS: ${{ runner.temp }}/junit
           REVERT: ${{ runner.temp }}/revert
+          PROOF_1: ${{ steps.proof1.outputs.artifact-url }}
+          PROOF_2: ${{ steps.proof2.outputs.artifact-url }}
+          PROOF_3: ${{ steps.proof3.outputs.artifact-url }}
+          PROOF_4: ${{ steps.proof4.outputs.artifact-url }}
         run: node plugins/serio-focus/scripts/lifecycle/acceptance.mjs "$PR" "$RESULTS" --post
       - name: Gate record
         if: always()
@@ -164,6 +219,10 @@ jobs:
           RESULTS: ${{ runner.temp }}/junit
           REVERT: ${{ runner.temp }}/revert
           TESTS: ${{ needs.tests.result }}
+          PROOF_1: ${{ steps.proof1.outputs.artifact-url }}
+          PROOF_2: ${{ steps.proof2.outputs.artifact-url }}
+          PROOF_3: ${{ steps.proof3.outputs.artifact-url }}
+          PROOF_4: ${{ steps.proof4.outputs.artifact-url }}
         run: VERIFIER=$(git rev-parse HEAD) node plugins/serio-focus/scripts/lifecycle/acceptance.mjs "$PR" "$RESULTS" --record "$RUNNER_TEMP/gate.json"
       - id: archive-token
         if: always()

@@ -28,7 +28,7 @@ export function refusal(out, extra = '', spec = '') {
   if (!out || !['ready', 'questions'].includes(out.verdict)) return 'the verdict is not ready or questions';
   const criteria = out.criteria || [], questions = out.questions || [], held = out.held || [];
   if (!Array.isArray(criteria) || !Array.isArray(questions) || !Array.isArray(held)) return 'criteria, questions or held is not a list';
-  if (criteria.length > 5 || questions.length > 5) return 'more than 5 criteria or questions';
+  if (criteria.length > 4 || questions.length > 5) return 'more than 4 criteria or 5 questions';
   const bad = criteria.findIndex((c) => !(text(c?.text) && ['unit', 'e2e'].includes(c.level) && text(c.test) && name(c.test)));
   if (bad >= 0) return `criterion ${bad + 1} lacks its text, level or test`;
   if (!questions.every((q) => text(q?.question) && text(q.recommended)) || (extra && !text(extra))) return 'a question lacks its recommended answer';

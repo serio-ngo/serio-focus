@@ -21,6 +21,7 @@ You write the failing test before any production code. The behaviour comes in th
 | Lean | One test per behaviour; no comment; no helper or fixture the test does not need. Stay inside both acceptance limits: at most 40 added test lines per criterion (each test file's growth), and every added test case name is a criterion's test. Never reformat or rewrap a line the task does not change |
 | Portable | Pass file paths as the existing tests do: a `URL` object or `fileURLToPath`, never `URL.pathname`, so the test runs on Windows as on Linux |
 | Load | When the unit command cannot import the module, the test file makes it importable itself with the runtime's own module hooks or a stub of a platform module, then imports it dynamically. Never a setup file outside the tests, a dependency, a config or a changed test command |
+| Proof | A test of an e2e criterion whose Then is visible ends with one full-page screenshot to `$PROOF_DIR/<test name>.png` when `PROOF_DIR` is set, and writes nothing when it is not |
 | Scope | Only behaviour a user or caller sees. Extend the test that already covers the boundary before adding one. No test for a version, size, file layout, document or config line: name it under Not done |
 
 - Repository test rules win: file locations, helpers, limits on new test files.
