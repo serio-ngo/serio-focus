@@ -104,7 +104,7 @@ function install(args = {}, remove = false) {
   }
   const executable = host === 'claude' ? claudeBin() : 'codex';
   const commands = remove ? [[ 'plugin', host === 'claude' ? 'uninstall' : 'remove', registryKey() ]] : host === 'claude'
-    ? [['plugin', 'marketplace', 'add', REPO], ['plugin', 'install', registryKey(), '--scope', 'user']]
+    ? [['plugin', 'marketplace', 'add', readJsonFile(path.join(PLUGIN, '.claude-plugin', 'plugin.json')).repository], ['plugin', 'install', registryKey(), '--scope', 'user']]
     : [['plugin', 'marketplace', 'add', REPO], ['plugin', 'add', registryKey(), '--json']];
   for (const command of commands) {
     const run = spawnSync(executable, command, { encoding: 'utf8' });

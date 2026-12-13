@@ -4,8 +4,7 @@
 
 ## Unreleased
 
-## 2.2.0 (2026-12-13)
-
+- The plugin installs from GitHub `main` (`npm run install:plugin` adds the repository URL of `plugin.json` as the marketplace, not the local checkout), so a branch checked out in the checkout never reaches local sessions; a plugin update follows main's commit, with no version bump.
 - write-tests proves only the tests it wrote; the gate runs the full suite and the rest of CI on the draft, so the 20-minute write-tests cap no longer cancels a run of a repository with a long e2e suite (meme-protocol write-tests run 49132743440).
 - `npm run release` moves the Unreleased notes under `## <version> (<date>)` and keeps the table row, and the GitHub release notes are that section, so a release no longer deletes them (serio-focus#175).
 - The gate and agent workflows install chromium without `--with-deps`, so the e2e setup never runs apt: on ubuntu-26.04 image 20261207.23.1 some AWS runners boot with an empty Ubuntu apt source (actions/runner-images#15501), and the preinstalled Google Chrome already brings the libraries chromium needs.
@@ -13,8 +12,11 @@
 - Each archived run record keeps `trace.failures`: the tool and the first 200 characters of each failed call's result text, next to the per-tool counts (serio-focus#169).
 - write-tests runs the unit and e2e commands after `mkdir -p junit`, as the gate does, so a JUnit reporter no longer fails on a missing folder (serio-focus#169 write-tests run 47780665597).
 - improve proves a `spec-review` edit with one run, and a second only when its verdict differs from the last run before the edit; `deliver` keeps three runs in a row (owner, 7 December 2026).
+
 - The session card fetches with prune, deletes local branches whose work is already on the default branch and names them, and tells the agent to report what each leftover holds before it finishes or rejects it (ops#187).
+
 - No file or name in the repository says manifest any more: `plugin.json` is called the plugin file (owner, 29 November 2026).
+
 - `docs/MANIFEST.md` and its generator are removed; nothing counts startup context any more (owner, 29 November 2026).
 - A pull request without a lifecycle task counts only how much each test file grows, so editing or trimming tests no longer fails the 40-lines-per-criterion limit; adding a test case still fails.
 - The suite no longer fails on the size of the startup card (1950 characters) or of an agent or skill description (300 characters) (owner, 29 November 2026).
@@ -50,7 +52,6 @@
 
 | Version | Date | Change |
 |---|---|---|
-| 2.2.0 | 2026-12-13 | Unreleased notes since 2.1.0 become the 2.2.0 section; release keeps them |
 | 2.1.0 | 2026-11-17 | Tests run passes the repository's checks; spec review knows the agent's limits; the model session holds no write token, so private repositories run; no fix run from the draft's red CI; one note per run; pr-loop ends at its push; a reply says what an issue or decision is, never its number alone; the spec form asks for a criterion on the built page |
 | 2.0.0 | 2026-11-13 | Lifecycle 2.0: every stage starts from one brief and leaves a note with turns and cost; a trigger that cannot start answers; the acceptance report lists size and gate files; the guard keeps model choice, the unattended edit rule and the mail deny; the shell judge, holds, fan-out hook and guard benchmark are removed |
 | 1.32.1 | 2026-11-13 | A pruning push stops once; a run that ends without a note posts a fallback step note |
