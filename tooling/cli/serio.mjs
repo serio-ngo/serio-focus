@@ -206,6 +206,19 @@ function doctor(args = {}) {
   return { failed };
 }
 
+function released(text, version, date, note) {
+  const lines = text.split('\n'), table = lines.findIndex((l) => l.startsWith('| Version |'));
+  const body = lines.slice(0, table < 0 ? lines.length : table), at = body.indexOf('## Unreleased');
+  const next = body.findIndex((l, i) => i > at && /^## /.test(l)), stop = next < 0 ? body.length : next;
+  const fresh = at < 0 ? [] : body.slice(at + 1, stop).filter((l) => l.trim());
+  const older = at < 0 ? '' : body.slice(stop).join('\n').trim();
+  const rows = lines.filter((l) => /^\| \d/.test(l));
+  rows.unshift(`| ${version} | ${date} | ${note.replaceAll('|', '\\|')} |`);
+  return ['# Changelog\n\n<!-- one row per version; `npm run release` updates -->\n\n## Unreleased\n\n',
+    fresh.length ? `## ${version} (${date})\n\n${fresh.join('\n')}\n\n` : '', older ? `${older}\n\n` : '',
+    `| Version | Date | Change |\n|---|---|---|\n${rows.join('\n')}\n`].join('');
+}
+
 function release(args) {
   const BUMPS = {
     major: ([a]) => [a + 1, 0, 0],
@@ -228,12 +241,7 @@ function release(args) {
   pkg.version = plugin.version;
   writeJson(pkgPath, pkg);
   const changelog = path.join(REPO, 'CHANGELOG.md');
-  const head = '# Changelog\n\n<!-- one row per version; `npm run release` updates -->\n\n| Version | Date | Change |\n|---|---|---|\n';
-  const rows = existsSync(changelog)
-    ? readFileSync(changelog, 'utf8').split('\n').filter((line) => /^\| \d/.test(line))
-    : [];
-  rows.unshift(`| ${plugin.version} | ${new Date().toISOString().slice(0, 10)} | ${note.replaceAll('|', '\\|')} |`);
-  writeFileSync(changelog, `${head}${rows.join('\n')}\n`, 'utf8');
+  writeFileSync(changelog, released(existsSync(changelog) ? readFileSync(changelog, 'utf8') : '', plugin.version, new Date().toISOString().slice(0, 10), note), 'utf8');
   upkeep();
   row('released', plugin.version);
   report();
