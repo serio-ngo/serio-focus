@@ -4,9 +4,7 @@
 
 ## Unreleased
 
-- The plugin installs from GitHub `main` (`npm run install:plugin` adds the repository URL of `plugin.json` as the marketplace, not the local checkout), so a branch checked out in the checkout never reaches local sessions; a plugin update follows main's commit, with no version bump.
-- write-tests proves only the tests it wrote; the gate runs the full suite and the rest of CI on the draft, so the 20-minute write-tests cap no longer cancels a run of a repository with a long e2e suite (meme-protocol write-tests run 49132743440).
-- `npm run release` moves the Unreleased notes under `## <version> (<date>)` and keeps the table row, and the GitHub release notes are that section, so a release no longer deletes them (serio-focus#175).
+- The acceptance report has one `Visual proof` line that links each e2e criterion to its screenshot (up to 4, from `$PROOF_DIR` of the tests job) or names it `no image`; every gate artifact expires after 7 days, and a spec review carries at most 4 criteria (serio-focus#173).
 - The gate and agent workflows install chromium without `--with-deps`, so the e2e setup never runs apt: on ubuntu-26.04 image 20261207.23.1 some AWS runners boot with an empty Ubuntu apt source (actions/runner-images#15501), and the preinstalled Google Chrome already brings the libraries chromium needs.
 - The acceptance limits count a test case whose name the pull request also removes as an existing test, and count each test file's growth with or without criteria, so rewrapped, moved or trimmed tests no longer fail them; the tester's rules name both limits (serio-focus#168).
 - Each archived run record keeps `trace.failures`: the tool and the first 200 characters of each failed call's result text, next to the per-tool counts (serio-focus#169).

@@ -880,6 +880,21 @@ it('acceptance tells a module that failed to load apart from a failed assertion 
   assert.match(got.body, /Acceptance: fail/);
   for (const [n, name, result] of [[1, 'case 1', 'load error'], [2, 'case 2', 'load error'], [3, 'case 3', 'load error'], [4, 'case 4', 'failed']]) assert.ok(got.body.split('\n').includes(`| AC${n} | ${name} | ${result} |`), got.body);
 });
+it('the acceptance report links each e2e criterion to its screenshot or names it without one', async () => {
+  const lifecycle = new URL('../../plugins/serio-focus/scripts/lifecycle/', import.meta.url);
+  const { cases, report } = await import(new URL('acceptance.mjs', lifecycle));
+  const { comment } = await import(new URL('publish.mjs', lifecycle));
+  const url = 'https://github.com/o/r/actions/runs/1/artifacts/7';
+  const run = (levels, proof) => {
+    const criteria = levels.map((level, i) => ({ id: i + 1, text: `Given ${i + 1}, When Add, Then 5`, level, test: `case ${i + 1}` }));
+    const tests = cases(`<testsuites><testsuite>${criteria.map((c) => `<testcase name="${c.test}"/>`).join('')}</testsuite></testsuites>`);
+    return report({ review: comment({ verdict: 'ready', criteria, questions: [] }, 'abcdef123456'), tests, sha: 'abcdef123456', proof });
+  };
+  const one = run(['unit', 'e2e'], { 'case 2': url }), two = run(['e2e', 'unit', 'e2e'], { 'case 1': url });
+  assert.ok(one.body.split('\n').includes(`Visual proof: [AC2](${url})`), one.body);
+  assert.ok(two.body.split('\n').includes(`Visual proof: [AC1](${url}), AC3: no image`), two.body);
+  assert.equal(two.ok, run(['e2e', 'unit', 'e2e']).ok);
+});
 it('acceptance fails a criterion whose test passes with every production change of the pull request reverted', async () => {
   const { accept } = await import(new URL('../../plugins/serio-focus/scripts/lifecycle/acceptance.mjs', import.meta.url));
   const { comment } = await import(PUBLISH);

@@ -22,6 +22,7 @@ export const cases = (xml) => [...xml.matchAll(/<testcase\b((?:[^>"]|"[^"]*")*?)
 }));
 
 const mapping = (body) => new Map([...String(body || '').matchAll(/^\| AC(\d+) \| .* \| (?:unit|e2e) \| `([^`]+)` \|$/gm)].map(([, n, test]) => [Number(n), test]));
+const visual = (body) => [...String(body || '').matchAll(/^\| AC(\d+) \| .* \| e2e \| `([^`]+)` \|$/gm)].map(([, n, test]) => ({ n: Number(n), test }));
 
 const APP = (f) => production(f) && /(^|\/)(src|app)\//.test(f) && !/(^|\/)(src|app)\/(.+\/)?content\//.test(f) && !/\.(mdx|json|css|scss)$/i.test(f);
 const root = (f) => /^(?:.*?\/)?(?:src|app)\//.exec(f)[0];
@@ -34,17 +35,19 @@ const outcome = (tests, name) => {
   return !mine.length ? 'missing' : mine.find((t) => t.result !== 'passed')?.result || 'passed';
 };
 
-export function report({ review = '', tests, sha, lock = '', link = '', files = [], size = '', free = [], skipped = [], fails = [], without, repeats = [] }) {
+export function report({ review = '', tests, sha, lock = '', link = '', files = [], size = '', free = [], skipped = [], fails = [], without, repeats = [], proof = {} }) {
   const spec = specOf(review), ac = spec?.ac || [], map = mapping(review);
   const rows = ac.map((n) => ({ n, name: map.get(n) ? cell(map.get(n)) : '-', result: outcome(tests, map.get(n)) }));
   const kept = without ? ac.filter((n) => outcome(without, map.get(n)) === 'passed') : [];
   const notes = [...fails, ...kept.length ? [`Passes without the change: ${kept.map((n) => `AC${n}`).join(', ')}`] : [], ...routes(repeats)];
   const ok = (ac.length > 0 || spec?.verdict === 'ready') && rows.every((r) => r.result === 'passed') && !notes.length;
+  const shots = visual(review).filter(({ n }) => ac.includes(n)).map(({ n, test }) => proof[test] ? `[AC${n}](${proof[test]})` : `AC${n}: no image`);
   const body = [
     `**Acceptance: ${ok ? 'pass' : 'fail'}** for \`${sha.slice(0, 7)}\`${lock ? ` · test lock: ${cell(lock)}` : ''}`, '',
     ...(rows.length ? ['| Criterion | Test | Result |', '|---|---|---|'] : ['No criteria: the review names review checks only.']),
     ...rows.map((r) => `| AC${r.n} | ${r.name} | ${r.result} |`),
     ...notes.flatMap((l) => ['', l]),
+    ...(shots.length ? ['', `Visual proof: ${shots.join(', ')}`] : []),
     ...(size || files.length ? ['', `Changed: ${size} · gate files: ${files.filter((f) => GATE.test(f)).map((f) => `\`${cell(f)}\``).join(', ') || 'none'}`] : []),
     ...(free.length ? ['', `Changes no test needs: ${free.map((f) => `\`${cell(f)}\``).join(', ')}`] : []),
     ...(skipped.length ? ['', `Not reverted in time: ${skipped.map((f) => `\`${cell(f)}\``).join(', ')}`] : []),
@@ -103,12 +106,16 @@ function selfTest() {
   const gh = { one: () => ({ head: { ref: 'fix/x', sha: 'h', repo: { full_name: 'o/r' } }, base: { repo: { full_name: 'o/r' } } }), all: () => [] };
   assert.equal(record({ repo: 'o/r', number: 1, lock: 'success', note: 'n', revert: path.join(repo, 'revert') }, gh).acceptance, plain.body, 'the gate record holds the posted report');
   assert.deepEqual(strings("'/about' `/en/` '/a/ b' '/c, d' s.replace(/'/gu, '')"), ['/about', '/en'], 'a path ends at its closing quote: text or a regex flag before a space or comma is none');
+  const shots = spec('| AC1 | a | e2e | `one` |\n| AC2 | b | unit | `two` |\n| AC3 | c | e2e | `three` |', '1,2,3'), from = path.join(repo, 'shots'), to = path.join(repo, 'picked');
+  mkdirSync(from); writeFileSync(path.join(from, 'three.png'), 'x'); writeFileSync(path.join(from, 'two.png'), 'y');
+  pick({ review: shots, from, to });
+  assert.deepEqual(readdirSync(to), ['2.png'], 'only an e2e criterion screenshot is copied, numbered by its e2e position');
   rmSync(repo, { recursive: true, force: true });
   assert.deepEqual(limits([{ filename: 'tests/a.test.ts', additions: 16, deletions: 69 }], spec('', '')), [], 'a trimmed test file adds no test lines');
   assert.deepEqual(limits([{ filename: 'tests/a.test.ts', additions: 41, deletions: 0 }], spec('| AC1 | t | unit | `x` |', '1')), ['More than 40 added test lines per criterion: 41 for 1'], 'new test lines count against the criteria');
   assert.deepEqual(limits([{ filename: 'tests/a.test.ts', additions: 2, deletions: 3 }], ''), [], 'an edited test outside the lifecycle that grows no file adds no test lines');
   assert.ok(limits([{ filename: 'tests/a.test.ts', additions: 1, deletions: 0, patch: "-it('x', () => {\n+it('x', () => {\n+it('x', () => {" }], spec('| AC1 | t | unit | `y` |', '1')).includes('Test cases no criterion names: `x`'), 'a removed test name cancels one added name only');
-  console.log(`acceptance self-test: ${list.length + 20} checks passed`);
+  console.log(`acceptance self-test: ${list.length + 21} checks passed`);
 }
 
 const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(dir, e.name)) : e.name.endsWith('.xml') ? [path.join(dir, e.name)] : []);
@@ -129,7 +136,7 @@ const limits = (files, review) => {
   ];
 };
 
-export function accept({ repo, number, dir, tested, lock, link, post, revert }, io = { one, all, send, raw }) {
+export function accept({ repo, number, dir, tested, lock, link, post, revert, proof = [] }, io = { one, all, send, raw }) {
   const pr = io.one(`repos/${repo}/pulls/${number}`), n = taskOf(pr);
   const list = io.all(`repos/${repo}/pulls/${number}/files?per_page=100`);
   const repeats = revert && existsSync(path.join(revert, 'routes.json')) ? JSON.parse(readFileSync(path.join(revert, 'routes.json'), 'utf8')) : [];
@@ -146,7 +153,8 @@ export function accept({ repo, number, dir, tested, lock, link, post, revert }, 
   const free = dirs.filter((d) => /^\d+$/.test(d)).filter((d) => report({ review, tests: read(path.join(revert, d)), sha: pr.head.sha }).ok).map((d) => readFileSync(path.join(revert, d, 'file'), 'utf8').trim());
   const head = xml.flatMap((file) => cases(readFileSync(file, 'utf8')));
   const without = dirs.includes('all') ? read(path.join(revert, 'all')) : files.some(production) ? undefined : head;
-  const got = report({ review, tests: head, sha: pr.head.sha, lock, link, files, size, free, skipped, fails: limits(list, review), without, repeats });
+  const shots = Object.fromEntries(visual(review).map(({ test }, i) => [test, proof[i]]).filter(([, url]) => url));
+  const got = report({ review, tests: head, sha: pr.head.sha, lock, link, files, size, free, skipped, fails: limits(list, review), without, repeats, proof: shots });
   if (post) {
     const old = io.all(`repos/${repo}/issues/${number}/comments?per_page=100`).find((c) => c.user?.login === 'github-actions[bot]' && /<!-- acceptance v1 /.test(c.body || ''));
     if (old) io.send('PATCH', `repos/${repo}/issues/comments/${old.id}`, { body: got.body });
@@ -155,9 +163,9 @@ export function accept({ repo, number, dir, tested, lock, link, post, revert }, 
   return got;
 }
 
-export function record({ repo, number, dir, tested, lock, note, verifier, run, attempt, jobs, revert }, io = { one, all, raw }) {
+export function record({ repo, number, dir, tested, lock, note, verifier, run, attempt, jobs, revert, proof }, io = { one, all, raw }) {
   const pr = io.one(`repos/${repo}/pulls/${number}`), ok = lock === 'success';
-  const body = !ok ? null : accept({ repo, number, dir, tested, lock: note, link: '', post: false, revert }, { ...io, send: () => { } }).body;
+  const body = !ok ? null : accept({ repo, number, dir, tested, lock: note, link: '', post: false, revert, proof }, { ...io, send: () => { } }).body;
   let xml = [];
   try { xml = walk(dir); } catch { }
   return {
@@ -198,14 +206,27 @@ function revertRuns() {
   if (skipped.size) { mkdirSync('revert', { recursive: true }); writeFileSync(path.join('revert', 'skipped'), [...skipped].map((f) => `${f}\n`).join('')); }
 }
 
+export function pick({ review, from, to }) {
+  mkdirSync(to, { recursive: true });
+  visual(review).slice(0, 4).forEach(({ test }, i) => {
+    const shot = path.join(from, `${test}.png`);
+    if (!/[\\/]|\.\./.test(test) && existsSync(shot)) writeFileSync(path.join(to, `${i + 1}.png`), readFileSync(shot));
+  });
+}
+
 function main() {
   if (process.argv.includes('--revert')) return revertRuns();
+  const urls = [1, 2, 3, 4].map((i) => process.env[`PROOF_${i}`] || '');
+  if (process.argv.includes('--proof')) {
+    const [number, from, to] = process.argv.slice(3), repo = repoOf(), pr = one(`repos/${repo}/pulls/${number}`), n = taskOf(pr);
+    return n && pick({ review: specComment(all(`repos/${repo}/issues/${n}/comments?per_page=100`), ownersOf(repo, raw))?.body, from, to });
+  }
   const [number, dir] = process.argv.slice(2), repo = flag('--repo') || repoOf(), file = flag('--record');
   if (file) {
     const { env } = process;
-    return writeFileSync(file, JSON.stringify(record({ repo, number, dir, tested: env.TESTED_SHA || '', lock: env.LOCK, note: env.LOCK_NOTE, verifier: env.VERIFIER, run: env.GITHUB_RUN_ID, attempt: Number(env.GITHUB_RUN_ATTEMPT), jobs: { tests: env.TESTS }, revert: env.REVERT }, { one, all, raw })));
+    return writeFileSync(file, JSON.stringify(record({ repo, number, dir, tested: env.TESTED_SHA || '', lock: env.LOCK, note: env.LOCK_NOTE, verifier: env.VERIFIER, run: env.GITHUB_RUN_ID, attempt: Number(env.GITHUB_RUN_ATTEMPT), jobs: { tests: env.TESTS }, revert: env.REVERT, proof: urls }, { one, all, raw })));
   }
-  const { ok, body } = accept({ repo, number, dir, tested: process.env.TESTED_SHA || '', lock: process.env.LOCK_NOTE, link: process.env.GITHUB_RUN_ID ? runLink() : '', post: process.argv.includes('--post'), revert: process.env.REVERT });
+  const { ok, body } = accept({ repo, number, dir, tested: process.env.TESTED_SHA || '', lock: process.env.LOCK_NOTE, link: process.env.GITHUB_RUN_ID ? runLink() : '', post: process.argv.includes('--post'), revert: process.env.REVERT, proof: urls });
   console.log(body);
   process.exit(ok ? 0 : 1);
 }
