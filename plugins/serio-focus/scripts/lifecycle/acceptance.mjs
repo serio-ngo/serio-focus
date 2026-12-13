@@ -210,7 +210,7 @@ export function pick({ review, from, to }) {
   mkdirSync(to, { recursive: true });
   visual(review).slice(0, 4).forEach(({ test }, i) => {
     const shot = path.join(from, `${test}.png`);
-    if (existsSync(shot)) writeFileSync(path.join(to, `${i + 1}.png`), readFileSync(shot));
+    if (!/[\\/]|\.\./.test(test) && existsSync(shot)) writeFileSync(path.join(to, `${i + 1}.png`), readFileSync(shot));
   });
 }
 
