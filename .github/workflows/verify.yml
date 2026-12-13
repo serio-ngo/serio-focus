@@ -85,5 +85,6 @@ jobs:
         run: |
           version="$(node -p "require('./plugins/serio-focus/.claude-plugin/plugin.json').version")"
           if gh release view "v$version" > /dev/null 2>&1; then exit 0; fi
-          grep -m1 "^| $version |" CHANGELOG.md > notes.md
+          awk -v h="## $version (" 'index($0, h) == 1 { f = 1; next } f && /^(## |\| Version)/ { exit } f' CHANGELOG.md > notes.md
+          grep -q . notes.md || grep -m1 "^| $version |" CHANGELOG.md > notes.md
           gh release create "v$version" --target "$GITHUB_SHA" --title "v$version" --notes-file notes.md
