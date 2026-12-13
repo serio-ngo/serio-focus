@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -103,7 +104,7 @@ function install(args = {}, remove = false) {
   }
   const executable = host === 'claude' ? claudeBin() : 'codex';
   const commands = remove ? [[ 'plugin', host === 'claude' ? 'uninstall' : 'remove', registryKey() ]] : host === 'claude'
-    ? [['plugin', 'marketplace', 'add', REPO], ['plugin', 'install', registryKey(), '--scope', 'user']]
+    ? [['plugin', 'marketplace', 'add', readJsonFile(path.join(PLUGIN, '.claude-plugin', 'plugin.json')).repository], ['plugin', 'install', registryKey(), '--scope', 'user']]
     : [['plugin', 'marketplace', 'add', REPO], ['plugin', 'add', registryKey(), '--json']];
   for (const command of commands) {
     const run = spawnSync(executable, command, { encoding: 'utf8' });
@@ -206,7 +207,36 @@ function doctor(args = {}) {
   return { failed };
 }
 
+function released(text, version, date, note) {
+  const lines = text.split('\n'), table = lines.findIndex((l) => l.startsWith('| Version |'));
+  const last = table < 0 ? -1 : lines.findLastIndex((l) => /^\| \d/.test(l));
+  const body = lines.slice(0, table < 0 ? lines.length : table), tail = last < 0 ? '' : lines.slice(last + 1).join('\n').trim();
+  const at = body.indexOf('## Unreleased'), first = body.findIndex((l) => /^## /.test(l));
+  const next = body.findIndex((l, i) => i > at && /^## /.test(l)), stop = at < 0 ? (first < 0 ? body.length : first) : next < 0 ? body.length : next;
+  const fresh = at < 0 ? '' : body.slice(at + 1, stop).join('\n').trim();
+  const older = body.slice(stop).join('\n').trim();
+  const rows = lines.filter((l) => /^\| \d/.test(l));
+  rows.unshift(`| ${version} | ${date} | ${note.replaceAll('|', '\\|')} |`);
+  return ['# Changelog\n\n<!-- one row per version; `npm run release` updates -->\n\n## Unreleased\n\n',
+    fresh ? `## ${version} (${date})\n\n${fresh}\n\n` : '', older ? `${older}\n\n` : '',
+    `| Version | Date | Change |\n|---|---|---|\n${rows.join('\n')}\n`, tail ? `\n${tail}\n` : ''].join('');
+}
+
+function releasedSelfTest() {
+  const top = '# Changelog\n\n<!-- one row per version; `npm run release` updates -->\n\n';
+  const rows = '| Version | Date | Change |\n|---|---|---|\n| 2.1.0 | 2026-11-17 | old |\n';
+  const one = released(`${top}## Unreleased\n\n- A change\n\n${rows}`, '2.1.1', '2026-12-08', 'n');
+  assert.equal(one, `${top}## Unreleased\n\n## 2.1.1 (2026-12-08)\n\n- A change\n\n| Version | Date | Change |\n|---|---|---|\n| 2.1.1 | 2026-12-08 | n |\n| 2.1.0 | 2026-11-17 | old |\n`, 'the Unreleased notes become the version section');
+  assert.equal(released(`${top}## Unreleased\n\n${rows}`, '2.1.1', '2026-12-08', 'n'), `${top}## Unreleased\n\n| Version | Date | Change |\n|---|---|---|\n| 2.1.1 | 2026-12-08 | n |\n| 2.1.0 | 2026-11-17 | old |\n`, 'an empty Unreleased adds only the row');
+  assert.ok(released(one, '2.1.2', '2026-12-09', 'm').includes('## 2.1.1 (2026-12-08)\n\n- A change\n\n| Version'), 'a later release keeps a released section');
+  const odd = released(`${top}## 2.0.0 (2026-10-01)\n\n- Kept\n\n${rows}\nFooter\n`, '2.1.1', '2026-12-08', 'n');
+  assert.ok(odd.includes('## 2.0.0 (2026-10-01)\n\n- Kept\n') && odd.endsWith('\nFooter\n'), 'a file without Unreleased keeps its sections and footer');
+  assert.ok(released(`${top}## Unreleased\n\n### Added\n\n- A\n\n- B\n\n${rows}`, '2.1.1', '2026-12-08', 'n').includes('## 2.1.1 (2026-12-08)\n\n### Added\n\n- A\n\n- B\n\n'), 'blank lines inside the notes stay');
+  console.log('release self-test: 5 checks passed');
+}
+
 function release(args) {
+  if (args.selfTest) return releasedSelfTest();
   const BUMPS = {
     major: ([a]) => [a + 1, 0, 0],
     minor: ([a, b]) => [a, b + 1, 0],
@@ -228,12 +258,7 @@ function release(args) {
   pkg.version = plugin.version;
   writeJson(pkgPath, pkg);
   const changelog = path.join(REPO, 'CHANGELOG.md');
-  const head = '# Changelog\n\n<!-- one row per version; `npm run release` updates -->\n\n| Version | Date | Change |\n|---|---|---|\n';
-  const rows = existsSync(changelog)
-    ? readFileSync(changelog, 'utf8').split('\n').filter((line) => /^\| \d/.test(line))
-    : [];
-  rows.unshift(`| ${plugin.version} | ${new Date().toISOString().slice(0, 10)} | ${note.replaceAll('|', '\\|')} |`);
-  writeFileSync(changelog, `${head}${rows.join('\n')}\n`, 'utf8');
+  writeFileSync(changelog, released(existsSync(changelog) ? readFileSync(changelog, 'utf8') : '', plugin.version, new Date().toISOString().slice(0, 10), note), 'utf8');
   upkeep();
   row('released', plugin.version);
   report();
