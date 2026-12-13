@@ -32,7 +32,7 @@ on:
       e2e_setup:
         description: Browser install command the repository declares for end-to-end tests
         type: string
-        default: if ls playwright.config.* >/dev/null 2>&1; then npx playwright install $([ "$RUNNER_ENVIRONMENT" = github-hosted ] && echo --with-deps) chromium; fi
+        default: if ls playwright.config.* >/dev/null 2>&1; then npx playwright install chromium; fi
       bot:
         description: Slug of the GitHub App whose key is AGENT_APP_KEY; it pushes the run's commits and authors them
         type: string
