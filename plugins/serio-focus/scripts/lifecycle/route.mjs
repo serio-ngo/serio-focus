@@ -23,7 +23,7 @@ export function route(name, ev, s) {
     if (!login) return stop('the issue has no assignee', tell);
     return { stage, issue, assignee: login, ...extra, focus: focus(issue), size: specMarker(s.comments?.(issue) || [], s.own)?.ac.length || 0 };
   };
-  const checksOnly = (n) => specMarker(s.comments(n), s.own)?.ac.length === 0;
+  const checksOnly = (n) => { const m = specMarker(s.comments(n), s.own); return m?.verdict === 'ready' && m.sha === specSha(s.issue(n)) && !m.ac.length; };
   const tests = (n, extra = {}) => {
     const wrote = s.comments(n).filter((c) => robot(c.user)).map((c) => /^<!-- write-tests v1 spec=([0-9a-f]{12}) -->$/.exec(c.body || '')?.[1]).filter(Boolean);
     const draft = s.openPulls().find((p) => taskOf(p) === n), spec = specSha(s.issue(n));
@@ -182,6 +182,7 @@ function selfTest() {
     ['spec-ok on a checks-only task whose pull request is ready', 'issues', label('spec-ok'), state({ comments: () => [none], openPulls: () => [{ ...pr, draft: false }] }), undefined],
     ['a change request on a checks-only task', 'pull_request_review', review('fix the colour', 'changes_requested'), state({ reviews: () => [], comments: () => [none] }), 'pr-loop'],
     ['red CI on a checks-only task', 'workflow_run', ci(), state({ reviews: () => [], comments: () => [none] }), 'pr-loop'],
+    ['a change request on a checks-only task whose spec changed', 'pull_request_review', review('fix the colour', 'changes_requested'), state({ reviews: () => [], comments: () => [none], issue: () => edited }), 'write-tests'],
     ['a failed pr-loop park that quotes the no-push line', 'workflow_run', ci(), state({ comments: () => [parked('the pr-loop run did not finish: u. The agent said: the run ended without a new push: u (pr-loop). pr-loop does not start again on head h1.')] }), 'pr-loop'],
   ];
   for (const [title, name, ev, s, want] of cases) assert.equal(route(name, ev, s).stage, want, title);

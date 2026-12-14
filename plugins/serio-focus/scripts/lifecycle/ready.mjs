@@ -3,20 +3,21 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { closers } from './push.mjs';
-import { all, flag, one, repoOf, robot, send, taskOf } from '../lib/lifecycle.mjs';
+import { all, flag, one, repoOf, robot, send, specMarker, specSha, taskOf } from '../lib/lifecycle.mjs';
 
 export const LABEL = 'ready-to-merge';
 const THREADS = 'query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:100){totalCount nodes{isResolved}}}}}';
 export const MOVED = /^\s*(?:Moved|Copied 1:1) from ([\w.-]+\/[\w.-]+)#(\d+)\.?\s*$/im;
 const TRUSTED = ['OWNER', 'MEMBER', 'COLLABORATOR'];
 
-export function verdict({ pr, reviews, open, comments }) {
+export function verdict({ pr, reviews, open, comments, spec = true }) {
   if (pr.state !== 'open' || pr.draft) return 'draft or closed';
   if (pr.labels.some((l) => l.name === 'needs-human')) return 'needs-human';
   if (pr.mergeable !== true || pr.mergeable_state !== 'clean') return `merge state ${pr.mergeable_state}: a check is red or running, a conflict or the branch is behind`;
   const last = new Map(reviews.filter((r) => ['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(r.state)).map((r) => [r.user?.login, r.state]));
   if ([...last.values()].includes('CHANGES_REQUESTED')) return 'changes requested';
   if (open) return `${open} unresolved review thread${open > 1 ? 's' : ''}`;
+  if (taskOf(pr) && !spec) return 'the task has no ready spec review of its current text';
   if (taskOf(pr) && !comments.some((c) => robot(c.user) && c.body?.includes(`<!-- acceptance v1 sha=${pr.head.sha} -->`) && c.body.startsWith('**Acceptance: pass**'))) return 'acceptance is not pass on the head';
   return '';
 }
@@ -40,7 +41,8 @@ export function sweep(repo, io, cross = io, { removeOnly = false, wait = () => {
     const t = io.send('POST', 'graphql', { query: THREADS, variables: { o, r, n: number } })?.data?.repository?.pullRequest?.reviewThreads, seen = t?.nodes;
     if (!Array.isArray(seen) || !Number.isInteger(t.totalCount)) throw new Error('review threads unreadable');
     const open = seen.filter((x) => !x.isResolved).length + Math.max(0, t.totalCount - seen.length);
-    const why = verdict({ pr: keep ? { ...pr, mergeable: true, mergeable_state: 'clean' } : pr, reviews: io.all(`repos/${repo}/pulls/${number}/reviews?per_page=100`), open, comments: taskOf(pr) ? io.all(`repos/${repo}/issues/${number}/comments?per_page=100`) : [] });
+    const n = taskOf(pr), task = n && io.one(`repos/${repo}/issues/${n}`), mark = n && specMarker(io.all(`repos/${repo}/issues/${n}/comments?per_page=100`), new Set());
+    const why = verdict({ pr: keep ? { ...pr, mergeable: true, mergeable_state: 'clean' } : pr, reviews: io.all(`repos/${repo}/pulls/${number}/reviews?per_page=100`), open, comments: n ? io.all(`repos/${repo}/issues/${number}/comments?per_page=100`) : [], spec: !n || (mark?.verdict === 'ready' && mark.sha === specSha(task)) });
     log.push(`${repo}#${number}: ${why || (keep ? 'labels kept' : 'ready')} ${keep && !why ? '' : label(io, repo, number, pr.labels, !why)}`.trim());
     const trusted = taskOf(pr) || TRUSTED.includes(pr.author_association);
     for (const k of refs(repo, pr.body).filter((k) => trusted || k.startsWith(`${repo.toLowerCase()}#`))) ready.set(k, ready.get(k) === true || (keep && !why ? (ready.get(k) === false ? false : 'keep') : !why));
@@ -54,6 +56,7 @@ export function sweep(repo, io, cross = io, { removeOnly = false, wait = () => {
     const [, r, n] = MOVED.exec(i.body), via = r.toLowerCase() === repo.toLowerCase() ? io : cross;
     if ((via === io && Number(n) === i.number) || (via !== io && i.author_association === 'COLLABORATOR')) continue;
     try {
+      if (!['admin', 'write'].includes(via.one(`repos/${r}/collaborators/${encodeURIComponent(i.user?.login || '-')}/permission`)?.permission)) { log.push(`${r}#${n}: moved original not closed: ${i.user?.login} cannot write there`); continue; }
       const src = via.one(`repos/${r}/issues/${n}`);
       if (src.state !== 'open' || src.pull_request) continue;
       via.send('POST', `repos/${r}/issues/${n}/comments`, { body: `Moved to ${repo}#${i.number}; this copy is closed so the task has one home.` });
@@ -90,6 +93,7 @@ function selfTest() {
     ['acceptance pass on an older head', { pr: pr({ head: task }), comments: [accepted('h0')] }, /acceptance/],
     ['acceptance fail on the head', { pr: pr({ head: task }), comments: [accepted('h1', 'fail')] }, /acceptance/],
     ['acceptance pass on the head', { pr: pr({ head: task }), comments: [accepted('h1')] }, ''],
+    ['acceptance pass on the head after the spec changed', { pr: pr({ head: task }), comments: [accepted('h1')], spec: false }, /no ready spec review of its current text/],
     ['acceptance forged by a person', { pr: pr({ head: task }), comments: [{ ...accepted('h1'), user: ada }] }, /acceptance/],
   ];
   for (const [title, input, want] of cases) {
@@ -99,12 +103,12 @@ function selfTest() {
   const fake = (prs, issues, threads = 0, total = threads) => {
     const calls = [];
     return { calls, io: {
-      one: (p) => { if (p.includes('/labels/')) throw new Error('HTTP 404'); const n = Number(p.split('/').pop()); return p.includes('/pulls/') ? prs.find((x) => x.number === n) : issues.find((x) => p.startsWith(`repos/${x.repo}/`) && x.number === n); },
+      one: (p) => { if (p.includes('/labels/')) throw new Error('HTTP 404'); if (p.endsWith('/permission')) return { permission: p.includes('/bob/') ? 'read' : 'write' }; const n = Number(p.split('/').pop()); return p.includes('/pulls/') ? prs.find((x) => x.number === n) : issues.find((x) => p.startsWith(`repos/${x.repo}/`) && x.number === n); },
       all: (p) => p.includes('/pulls?') ? prs : p.includes('/reviews') || p.includes('/comments') ? [] : issues.filter((x) => p.startsWith(`repos/${x.repo}/`) && (!p.includes(`labels=${LABEL}`) || x.labels.some((l) => l.name === LABEL))),
       send: (m, p, b) => { if (p === 'graphql') return { data: { repository: { pullRequest: { reviewThreads: { totalCount: total, nodes: Array(threads).fill({ isResolved: false }) } } } } }; calls.push(`${m} ${p}${b?.state ? ` ${b.state}` : ''}`); return {}; },
     } };
   };
-  const issue = (repo, number, labels = [], body = '', author_association = 'OWNER') => ({ repo, number, state: 'open', labels, body, author_association });
+  const issue = (repo, number, labels = [], body = '', author_association = 'OWNER', login = 'ada') => ({ repo, number, state: 'open', labels, body, author_association, user: { login } });
   const one = fake([pr()], [issue('o/r', 7), issue('o/ops', 3), issue('o/r', 5, [{ name: LABEL }])]);
   sweep('o/r', one.io);
   assert.deepEqual(one.calls, ['POST repos/o/r/labels', `POST repos/o/r/issues/9/labels`, 'POST repos/o/r/issues/7/labels', 'POST repos/o/ops/issues/3/labels', `DELETE repos/o/r/issues/5/labels/${LABEL}`], 'a ready pull request and the issues it closes get the label; an issue with no ready pull request loses it');
@@ -117,6 +121,9 @@ function selfTest() {
   const moved = fake([], [issue('o/r', 4, [], 'Body\nMoved from o/ops#216\n'), issue('o/ops', 216), issue('o/ops', 217), issue('o/ops', 218), issue('o/r', 6, [], 'Moved from o/ops#217 for later'), issue('o/r', 8, [], 'Moved from o/ops#218', 'NONE'), issue('o/r', 10, [], 'Moved from o/r#10')]);
   sweep('o/r', moved.io);
   assert.deepEqual(moved.calls, ['POST repos/o/r/labels', 'POST repos/o/ops/issues/216/comments', 'PATCH repos/o/ops/issues/216 closed'], 'an issue moved 1:1 by a member closes its original; prose, a stranger\'s issue or a self reference closes nothing');
+  const reader = fake([], [issue('o/r', 4, [], 'Moved from o/ops#216', 'MEMBER', 'bob'), issue('o/ops', 216)]);
+  assert.match(sweep('o/r', reader.io).join('\n'), /o\/ops#216: moved original not closed: bob cannot write there/);
+  assert.deepEqual(reader.calls, ['POST repos/o/r/labels'], 'a mover who cannot write to the original\'s repository closes nothing there');
   const stranger = fake([pr({ author_association: 'NONE' })], [issue('o/r', 7), issue('o/ops', 3)]);
   sweep('o/r', stranger.io);
   assert.ok(!stranger.calls.includes('POST repos/o/ops/issues/3/labels') && stranger.calls.includes('POST repos/o/r/issues/7/labels'), 'a stranger\'s pull request labels no issue in another repository');
@@ -138,7 +145,7 @@ function selfTest() {
   assert.deepEqual(approved.calls, ['POST repos/o/r/labels', 'POST repos/o/r/issues/9/labels', 'POST repos/o/r/issues/7/labels'], 'an approval that leaves the pull request clean adds the label at once');
   assert.deepEqual(asked.calls, ['POST repos/o/r/labels', `DELETE repos/o/r/issues/9/labels/${LABEL}`, `DELETE repos/o/r/issues/7/labels/${LABEL}`], 'a change request takes the label off at once');
   assert.deepEqual(refs('o/r', 'Fixes #7\nFixes O/Ops#3\nsee #8'), ['o/r#7', 'o/ops#3']);
-  console.log(`ready self-test: ${cases.length + 12} checks passed`);
+  console.log(`ready self-test: ${cases.length + 14} checks passed`);
 }
 
 function main() {
