@@ -33,17 +33,18 @@ export function sweep(repo, io, cross = io, { removeOnly = false, wait = () => {
   const log = [];
   try { io.one(`repos/${repo}/labels/${LABEL}`); } catch { io.send('POST', `repos/${repo}/labels`, { name: LABEL, color: '0e8a16', description: 'Not a draft, every check green, every review answered: a person may merge' }); }
   const ready = new Map();
-  for (const { number } of io.all(`repos/${repo}/pulls?state=open&per_page=100`)) try {
+  for (const { number, body } of io.all(`repos/${repo}/pulls?state=open&per_page=100`)) try {
     let pr = io.one(`repos/${repo}/pulls/${number}`);
     if (pr.mergeable === null) { wait(); pr = io.one(`repos/${repo}/pulls/${number}`); }
     const [o, r] = repo.split('/'), keep = pr.mergeable === null || (removeOnly && pr.mergeable_state !== 'clean');
-    const t = io.send('POST', 'graphql', { query: THREADS, variables: { o, r, n: number } })?.data?.repository?.pullRequest?.reviewThreads || {}, seen = t.nodes || [];
-    const open = seen.filter((x) => !x.isResolved).length + Math.max(0, (t.totalCount ?? seen.length) - seen.length);
+    const t = io.send('POST', 'graphql', { query: THREADS, variables: { o, r, n: number } })?.data?.repository?.pullRequest?.reviewThreads, seen = t?.nodes;
+    if (!Array.isArray(seen) || !Number.isInteger(t.totalCount)) throw new Error('review threads unreadable');
+    const open = seen.filter((x) => !x.isResolved).length + Math.max(0, t.totalCount - seen.length);
     const why = verdict({ pr: keep ? { ...pr, mergeable: true, mergeable_state: 'clean' } : pr, reviews: io.all(`repos/${repo}/pulls/${number}/reviews?per_page=100`), open, comments: taskOf(pr) ? io.all(`repos/${repo}/issues/${number}/comments?per_page=100`) : [] });
     log.push(`${repo}#${number}: ${why || (keep ? 'labels kept' : 'ready')} ${keep && !why ? '' : label(io, repo, number, pr.labels, !why)}`.trim());
     const trusted = taskOf(pr) || TRUSTED.includes(pr.author_association);
     for (const k of refs(repo, pr.body).filter((k) => trusted || k.startsWith(`${repo.toLowerCase()}#`))) ready.set(k, ready.get(k) === true || (keep && !why ? (ready.get(k) === false ? false : 'keep') : !why));
-  } catch (e) { log.push(`${repo}#${number}: not swept: ${String(e.message).split('\n')[0].slice(0, 120)}`); }
+  } catch (e) { log.push(`${repo}#${number}: not swept: ${String(e.message).split('\n')[0].slice(0, 120)}`); for (const k of refs(repo, body)) if (!ready.has(k)) ready.set(k, 'keep'); }
   for (const i of io.all(`repos/${repo}/issues?state=open&labels=${LABEL}&per_page=100`).filter((i) => !i.pull_request)) if (!ready.has(`${repo.toLowerCase()}#${i.number}`)) ready.set(`${repo.toLowerCase()}#${i.number}`, false);
   for (const [k, on] of ready) if (on !== 'keep') {
     const [r, n] = k.split('#'), via = r === repo.toLowerCase() ? io : cross;
@@ -128,12 +129,16 @@ function selfTest() {
   const asked = fake([pr({ labels: [{ name: LABEL }] })], [issue('o/r', 7, [{ name: LABEL }])]);
   asked.io.all = ((all) => (p) => p.includes('/reviews') ? [{ user: ada, state: 'CHANGES_REQUESTED' }] : all(p))(asked.io.all);
   sweep('o/r', asked.io, asked.io, { removeOnly: true });
+  const blind = fake([pr({ labels: [{ name: LABEL }] })], [issue('o/r', 7, [{ name: LABEL }])]);
+  blind.io.send = ((send) => (m, p, b) => p === 'graphql' ? { data: { repository: { pullRequest: null } } } : send(m, p, b))(blind.io.send);
+  assert.match(sweep('o/r', blind.io).join('\n'), /#9: not swept: review threads unreadable/, 'unreadable review threads fail the sweep for that pull request');
+  assert.deepEqual(blind.calls, ['POST repos/o/r/labels'], 'unreadable review threads change no label on the pull request or its issues');
   const approved = fake([pr()], [issue('o/r', 7)]);
   sweep('o/r', approved.io, approved.io, { removeOnly: true });
   assert.deepEqual(approved.calls, ['POST repos/o/r/labels', 'POST repos/o/r/issues/9/labels', 'POST repos/o/r/issues/7/labels'], 'an approval that leaves the pull request clean adds the label at once');
   assert.deepEqual(asked.calls, ['POST repos/o/r/labels', `DELETE repos/o/r/issues/9/labels/${LABEL}`, `DELETE repos/o/r/issues/7/labels/${LABEL}`], 'a change request takes the label off at once');
   assert.deepEqual(refs('o/r', 'Fixes #7\nFixes O/Ops#3\nsee #8'), ['o/r#7', 'o/ops#3']);
-  console.log(`ready self-test: ${cases.length + 10} checks passed`);
+  console.log(`ready self-test: ${cases.length + 12} checks passed`);
 }
 
 function main() {
