@@ -32,7 +32,7 @@ export function route(name, ev, s) {
     const runs = wrote.length + log.filter((l) => TESTS_PARK.test(l) && !free.has(/\/actions\/runs\/(\d+)/.exec(l)?.[1])).length;
     if (runs > 1) return { park: n, stop: `write-tests ran ${runs} times. Decide: write the tests by hand with /serio-focus:write-tests ${n}, or close the task` };
     if (!extra.pr && wrote.at(-1) === spec) return stop('the tests were written for this spec text; edit the spec to write them again, or request changes on the draft', n);
-    if (!extra.accept && checksOnly(n)) return draft && !draft.draft ? stop(`pull request #${draft.number} delivers this task; request changes on it`, n) : run('deliver', n, { spec, ...(draft ? { pr: draft.number, ref: draft.head.ref, sha: draft.head.sha } : {}) });
+    if (extra.accept ? !/^\| AC\d+ \|/m.test(extra.accept) : checksOnly(n)) return draft && !draft.draft ? stop(`pull request #${draft.number} delivers this task; request changes on it`, n) : run('deliver', n, { spec, ...extra, ...(draft ? { pr: draft.number, ref: draft.head.ref, sha: draft.head.sha } : {}) });
     return run('write-tests', n, { sha: draft?.head.sha, spec, ...extra });
   };
   const idle = (pr) => s.comments(pr.number).some((c) => isStatus(c, s.own) && statusLog(c.body).some((l) => NO_PUSH.exec(l)?.[1] === pr.head.sha));
@@ -97,6 +97,7 @@ function selfTest() {
   const issue = { number: 7, title: 'Sum', body: 'AC1', assignees: [ada] };
   const sha = specSha(issue);
   const ready = { user: actions, body: `<!-- spec-review v1 sha=${sha} verdict=ready ac=1 -->` }, none = { user: actions, body: `<!-- spec-review v1 sha=${sha} verdict=ready ac= -->` };
+  const checksEarlier = { user: actions, body: comment({ verdict: 'questions', criteria: [], checks: [{ text: 'Colour is #fff', from: [1], like: 'a.css:1' }], questions: [{ question: 'Which shade?', recommended: '#fff' }] }, '000000000000') };
   const earlier = { user: actions, body: comment({ verdict: 'questions', criteria: [{ text: 'Given a | b, When x, Then y', level: 'unit', test: 'x gives y' }, { text: 'Given 2, When Add, Then 3', level: 'e2e', test: 'Add shows the sum' }], questions: [{ question: 'Which locale?', recommended: 'pl-PL' }] }, '000000000000') };
   const lock = { user: ada, body: 'tests-ok', commit_id: 'h1', state: 'COMMENTED', submitted_at: '2026-01-02' };
   const fail = (id, created_at = '2026-01-03') => ({ id, created_at });
@@ -124,6 +125,7 @@ function selfTest() {
     ['label from a bot', 'issues', label('spec-ok', app), state(), undefined],
     ['spec-ok without a review', 'issues', label('spec-ok'), state({ comments: () => [] }), undefined],
     ['spec-ok bypass accepting earlier criteria', 'issues', label('spec-ok'), state({ comments: () => [earlier] }), 'write-tests'],
+    ['spec-ok bypass accepting earlier review checks only', 'issues', label('spec-ok'), state({ comments: () => [checksEarlier], openPulls: () => [] }), 'deliver'],
     ['spec-ok bypass with a newer review without criteria', 'issues', label('spec-ok'), state({ comments: () => [earlier, { ...ready, body: '<!-- spec-review v1 sha=000000000000 verdict=questions ac= -->' }] }), undefined],
     ['spec-ok bypass by a non-owner', 'issues', label('spec-ok', eve), state({ comments: () => [earlier] }), undefined],
     ['spec-ok bypass with a forged review', 'issues', label('spec-ok'), state({ comments: () => [{ ...earlier, user: eve }] }), undefined],
@@ -233,7 +235,7 @@ function main() {
   if (r.park) park(repo, r.park, r.stop);
   if (r.accept) {
     send('POST', `repos/${repo}/issues/${r.issue}/comments`, { body: r.accept });
-    try { status(repo, r.issue, { now: `${r.bypass} bypassed the spec review and accepted the reviewed criteria.`, next: 'the tests run writes a draft pull request', line: note(`Bypass: ${r.bypass} accepted the reviewed criteria without a ready review`, 'bypass', process.env.GITHUB_RUN_ID) }); } catch { }
+    try { status(repo, r.issue, { now: `${r.bypass} bypassed the spec review and accepted the reviewed criteria.`, next: r.stage === 'deliver' ? 'the deliver run opens the pull request' : 'the tests run writes a draft pull request', line: note(`Bypass: ${r.bypass} accepted the reviewed criteria without a ready review`, 'bypass', process.env.GITHUB_RUN_ID) }); } catch { }
   }
   if (r.marker) send('POST', `repos/${repo}/issues/${r.pr}/comments`, { body: r.marker });
   const [turns, timeout] = caps(r.stage, r.size);

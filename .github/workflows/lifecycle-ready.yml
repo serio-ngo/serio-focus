@@ -20,7 +20,7 @@ on:
         type: string
         default: ""
       remove_only:
-        description: Only take labels off, for an event whose own run keeps a check of the pull request running
+        description: For an event whose own run keeps a check running - a pull request not yet clean only loses labels
         type: boolean
         default: false
 

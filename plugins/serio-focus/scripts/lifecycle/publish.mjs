@@ -65,7 +65,7 @@ export function comment(out, sha, extra = '', spec = '') {
     ...questions.map((q, i) => `${i + 1}. ${line(fit(q.question, MAX.question))} Recommended: ${line(fit(q.recommended, MAX.recommended))}`), ...(questions.length ? [''] : []),
     ...(extra ? [line(extra), ''] : []),
     ...(counted && e2e < named ? [`Levels: the spec names ${named} e2e criteria; this review has ${e2e}.`, ''] : []),
-    extra ? 'Next: the tests run starts on these criteria.' : out.verdict === 'ready' ? 'Next: add the label `spec-ok`.' : 'Next: edit the issue, then add the label `spec-review` again.', '',
+    extra ? `Next: the ${out.criteria.length ? 'tests' : 'deliver'} run starts on these criteria.` : out.verdict === 'ready' ? 'Next: add the label `spec-ok`.' : 'Next: edit the issue, then add the label `spec-review` again.', '',
     `<!-- spec-review v1 sha=${sha} verdict=${out.verdict} ac=${criteria.map((_, i) => i + 1).join(',')} -->`,
   ].join('\n');
 }
