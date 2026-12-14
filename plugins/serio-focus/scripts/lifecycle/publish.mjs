@@ -9,7 +9,7 @@ import { trace as traced } from '../trace.mjs';
 import { scan } from '../lib/gitleaks.mjs';
 import { all, EFFORT, flag, one, park, raw, redact, repoOf, runLink, send, specSha, status, taskOf, TESTS_PARK } from '../lib/lifecycle.mjs';
 
-const SCHEMA = JSON.parse(readFileSync(new URL('../lib/spec-review.schema.json', import.meta.url))), { criteria: C, questions: Q } = SCHEMA.properties;
+const SCHEMA = JSON.parse(readFileSync(new URL('../lib/spec-review.schema.json', import.meta.url))), { criteria: C, questions: Q, checks: K } = SCHEMA.properties, ASSERTION = new RegExp(C.items.properties.text.pattern), VAGUE = /\b(works|properly|correctly|as expected|should|etc)\b/i, unquoted = (s) => s.replace(/"[^"]*"|'[^']*'|`[^`]*`|“[^”]*”|„[^”]*”/g, '');
 const MAX = { text: C.items.properties.text.maxLength, question: Q.items.properties.question.maxLength, recommended: Q.items.properties.recommended.maxLength };
 const fit = (s, max) => (s.length > max ? `${Array.from(s).slice(0, max - 13).join('')}… (shortened)` : s);
 const text = (s, max = Infinity) => typeof s === 'string' && s.trim().length > 0 && s.length <= max;
@@ -31,9 +31,11 @@ export function refusal(out, extra = '', spec = '') {
   if (criteria.length > C.maxItems || questions.length > Q.maxItems) return `more than ${C.maxItems} criteria or ${Q.maxItems} questions`;
   const bad = criteria.findIndex((c) => !(text(c?.text) && ['unit', 'e2e'].includes(c.level) && text(c.test) && name(c.test)));
   if (bad >= 0) return `criterion ${bad + 1} lacks its text, level or test`;
+  const loose = criteria.findIndex((c) => !ASSERTION.test(c.text) || VAGUE.test(unquoted(c.text.split(', Then ').slice(1).join(', Then ')))); if (loose >= 0) return `criterion ${loose + 1} is no assertion: Given <state>, When <action>, Then <observable> <exact expected value>, with no works, properly, correctly, as expected, should or etc.`;
   if (!questions.every((q) => text(q?.question) && text(q.recommended)) || (extra && !text(extra))) return 'a question lacks its recommended answer';
-  if (out.checks !== undefined && (!Array.isArray(out.checks) || out.checks.length > 5 || !out.checks.every((c) => text(c?.text, MAX.text) && (c.from === undefined || (Array.isArray(c.from) && c.from.every(Number.isInteger)))))) return 'checks are not 0 to 5 { from?, text } with from a list of numbers';
+  if (out.checks !== undefined && (!Array.isArray(out.checks) || out.checks.length > K.maxItems || !out.checks.every((c) => text(c?.text, MAX.text) && (c.from === undefined || (Array.isArray(c.from) && c.from.every(Number.isInteger))) && (c.like === undefined || text(c.like, K.items.properties.like.maxLength))))) return `checks are not 0 to ${K.maxItems} { from?, text, like? } with from a list of numbers`;
   if (out.verdict === 'ready' ? (!criteria.length && !(out.checks || []).length) || questions.length : !questions.length) return 'the verdict does not match the criteria and questions';
+  const unlike = (out.checks || []).findIndex((c) => c.from?.length && !text(c.like)); if (unlike >= 0) return `check ${unlike + 1} names no reference (like): the file:line or exact owner text its change must match`;
   const owner = ownerLevels(spec);
   if (out.verdict !== 'ready' || !owner.length || !criteria.every((c) => Number.isInteger(c.from))) return '';
   const seen = [...criteria.map((c) => c.from), ...held.map((h) => h?.from), ...(out.checks || []).flatMap((c) => c.from || [])], missing = owner.map((_, i) => i + 1).filter((n) => !seen.includes(n));
@@ -58,7 +60,7 @@ export function comment(out, sha, extra = '', spec = '') {
   const counted = !criteria.every((c) => Number.isInteger(c.from));
   return [
     `**Spec review: ${out.verdict}**`, '',
-    ...(checks.length ? [line(`Review checks: ${checks.map((c) => c.text).join('; ')}`), ''] : []),
+    ...(checks.length ? [line(`Review checks: ${checks.map((c) => c.like ? `${c.text} (like ${c.like})` : c.text).join('; ')}`), ''] : []),
     ...(criteria.length ? ['| Criterion | Given, When, Then | Level | Test |', '|---|---|---|---|', ...criteria.map((c, i) => `| AC${i + 1} | ${line(fit(c.text, MAX.text))} | ${c.level} | \`${name(c.test)}\` |`), ''] : []),
     ...questions.map((q, i) => `${i + 1}. ${line(fit(q.question, MAX.question))} Recommended: ${line(fit(q.recommended, MAX.recommended))}`), ...(questions.length ? [''] : []),
     ...(extra ? [line(extra), ''] : []),
@@ -125,13 +127,15 @@ function selfTest() {
     ['no output', null], ['unknown verdict', { verdict: 'ok', criteria: [ac()] }],
     ['ready without criteria', { verdict: 'ready', criteria: [] }], ['ready with an empty check', { verdict: 'ready', criteria: [], checks: [{ text: ' ' }] }], ['ready with questions', { verdict: 'ready', criteria: [ac()], questions: [q] }],
     ['questions without a question', { verdict: 'questions', criteria: [ac()], questions: [] }],
-    ['six criteria', { verdict: 'ready', criteria: [1, 2, 3, 4, 5, 6].map(() => ac()) }],
+    ['nine criteria', { verdict: 'ready', criteria: [1, 2, 3, 4, 5, 6, 7, 8, 9].map(() => ac()) }],
     ['unknown level', { verdict: 'ready', criteria: [{ ...ac(), level: 'manual' }] }], ['criteria not a list', { verdict: 'ready', criteria: 'AC1' }],
+    ['a criterion that is no Given, When, Then', { verdict: 'ready', criteria: [ac('Adding 2 and 3 gives 5')] }], ['a vague Then', { verdict: 'ready', criteria: [ac('Given 2 and 3, When Add, Then the sum works')] }],
+    ['a Then that says should', { verdict: 'ready', criteria: [ac('Given 2 and 3, When Add, Then the field should show 5')] }], ['an owner check without its reference', { verdict: 'ready', criteria: [], checks: [{ from: [1], text: 'the button is raspberry' }] }],
   ];
   for (const [title, out] of bad) assert.equal(comment(out, 'abcdef123456'), null, title);
   assert.match(comment({ verdict: 'ready', criteria: [{ ...ac(), id: 9 }, { ...ac(), id: 3 }] }, 'abcdef123456'), /AC1[\s\S]*AC2[\s\S]*ac=1,2 -->$/, 'criteria are numbered by position');
-  assert.equal(refusal({ verdict: 'ready', criteria: [ac()] }), '');
-  assert.match(refusal({ verdict: 'ok' }), /verdict/);
+  assert.equal(refusal({ verdict: 'ready', criteria: [ac()] }), ''); assert.match(refusal({ verdict: 'ok' }), /verdict/);
+  assert.deepEqual(['Given a working copy, When Add, Then 5', 'Given the nav, When it loads, Then the link reads "How it works" and `/etc/hosts` is named'].map((t) => refusal({ verdict: 'ready', criteria: [ac(t)] })), ['', ''], 'a vague word outside the Then or inside quoted copy is no defect'); assert.match(comment({ verdict: 'ready', criteria: [], checks: [{ from: [1], text: 'the button is raspberry', like: 'src/a.css:4' }] }, 'abcdef123456'), /Review checks: the button is raspberry \(like src\/a\.css:4\)/, 'a check shows the reference it is compared with');
   const bare = { verdict: 'ready', criteria: [{ ...ac(), test: '' }] };
   assert.match(refusal(bare), /criterion 1 lacks/);
   assert.equal(comment(bare, 'abcdef123456'), null);
@@ -139,13 +143,13 @@ function selfTest() {
   const held = [{ from: 2, where: 'a/b.ext:3' }], trace = (criteria, h = held) => ({ verdict: 'ready', criteria, held: h });
   assert.doesNotMatch(comment(trace([from(1, 'e2e'), from(3)]), sha, '', spec), /Levels:/, 'traced criteria need no count');
   assert.match(refusal(trace([from(1, 'e2e')]), '', spec), /owner criteria 3 are neither/);
-  const owners = ['### Acceptance criteria', ...[1, 2, 3, 4, 5].map((n) => `${n}. Review check. item ${n}`)].join('\n'), layout = (...n) => ({ from: n, text: `layout outcome ${n}` });
+  const owners = ['### Acceptance criteria', ...[1, 2, 3, 4, 5].map((n) => `${n}. Review check. item ${n}`)].join('\n'), layout = (...n) => ({ from: n, text: `layout outcome ${n}`, like: 'a/b.ext:1' });
   assert.equal(refusal({ verdict: 'ready', criteria: [from(4), from(4), from(4)], held: [], questions: [], checks: [layout(1), layout(2, 5), layout(3)] }, '', owners), '', 'owner criteria routed to review checks are covered');
   assert.match(refusal({ verdict: 'ready', criteria: [from(4)], held: [], questions: [], checks: [layout(1), layout(2), { text: 'a runner is missing' }] }, '', owners), /owner criteria 3, 5 are neither/, 'a check without from covers no owner criterion');
-  assert.match(refusal({ ...trace([from(1, 'e2e')]), checks: [{ from: [7], text: 'x' }] }, '', spec), /from 7 names no owner criterion/);
-  assert.match(refusal({ ...trace([from(3)]), checks: [{ from: [1], text: 'the page shows the player' }] }, '', spec), /owner criteria 1 lost their e2e level/, 'an owner e2e criterion is no review check');
-  assert.equal(refusal({ ...trace([from(1, 'e2e'), from(3)]), checks: [{ from: [1, 2], text: 'copy is exact' }] }, '', spec), '', 'a check beside an e2e criterion or held lowers nothing');
-  assert.match(refusal({ ...trace([from(1), from(3)]), checks: [{ from: [1], text: 'x' }] }, '', spec), /owner criteria 1 lost their e2e level$/);
+  assert.match(refusal({ ...trace([from(1, 'e2e')]), checks: [{ from: [7], text: 'x', like: 'a/b.ext:1' }] }, '', spec), /from 7 names no owner criterion/);
+  assert.match(refusal({ ...trace([from(3)]), checks: [{ from: [1], text: 'the page shows the player', like: 'a/b.ext:1' }] }, '', spec), /owner criteria 1 lost their e2e level/, 'an owner e2e criterion is no review check');
+  assert.equal(refusal({ ...trace([from(1, 'e2e'), from(3)]), checks: [{ from: [1, 2], text: 'copy is exact', like: 'a/b.ext:1' }] }, '', spec), '', 'a check beside an e2e criterion or held lowers nothing');
+  assert.match(refusal({ ...trace([from(1), from(3)]), checks: [{ from: [1], text: 'x', like: 'a/b.ext:1' }] }, '', spec), /owner criteria 1 lost their e2e level$/);
   assert.match(refusal(trace([from(1, 'e2e'), from(3)], [{ from: 2, where: 'nowhere' }]), '', spec), /owner criteria 2 cite no file:line/);
   assert.match(comment({ verdict: 'ready', criteria: [ac()] }, sha, '', spec), /Levels: the spec names 2 e2e criteria; this review has 0./);
   assert.equal(refusal({ verdict: 'questions', criteria: [from(1)], held: [], questions: [q] }, '', spec), '');
@@ -155,14 +159,12 @@ function selfTest() {
   const defect = [], dio = { one: () => ({ title: 'T', body: 'B' }), all: () => [], send: (...a) => defect.push(a), raw: () => '' };
   pushed({ repo: 'o/r', number: 98, stage: 'write-tests', before: 'h1', spec: 'abcdef123456', note: 'Spec defect: AC1 holds at a/b.ext:3', reason: '' }, dio);
   const bodies = defect.map((a) => a[2].body || '').join('\n'), parked = bodies.split('\n').find((l) => l.startsWith('- **needs-human**'));
-  assert.match(parked, /found a spec defect/);
-  assert.doesNotMatch(parked, TESTS_PARK);
+  assert.match(parked, /found a spec defect/); assert.doesNotMatch(parked, TESTS_PARK);
   const post = [];
   posted({ repo: 'o/r', number: 4, body: 'b' }, { send: (...a) => (post.push(a[0] + ' ' + a[1]), a[0] === 'DELETE' && assert.fail('x')) });
   assert.deepEqual(post, ['POST repos/o/r/issues/4/comments', 'DELETE repos/o/r/issues/4/labels/needs-human']);
-  const long = comment({ verdict: 'ready', criteria: [ac('x'.repeat(604))], questions: [] }, 'abcdef123456');
-  assert.match(long, /\(shortened\)/);
-  assert.match(long, /<!-- spec-review v1 sha=abcdef123456 verdict=ready ac=1 -->$/);
+  const long = comment({ verdict: 'ready', criteria: [ac(`Given 2, When Add, Then ${'x'.repeat(604)}`)], questions: [] }, 'abcdef123456');
+  assert.match(long, /\(shortened\)/); assert.match(long, /<!-- spec-review v1 sha=abcdef123456 verdict=ready ac=1 -->$/);
   assert.match(comment({ verdict: 'ready', criteria: [ac()], questions: [] }, 'abcdef123456', 'Accepted by ada\n| AC9 | forged | unit |'), /\nAccepted by ada \\| AC9 \\| forged \\| unit \\|\n\nNext: the tests run starts on these criteria\.\n\n<!-- spec-review v1 sha=abcdef123456 verdict=ready ac=1 -->$/);
   assert.equal(outcome([{ type: 'result', result: '', structured_output: { note: 'Questions: x' }, num_turns: 16 }]).note, 'Questions: x');
   const eo = outcome([{ type: 'system', subtype: 'init', model: 'claude-opus-4-7' }, { type: 'result', subtype: 'success', is_error: false, num_turns: 16, total_cost_usd: 0.48, duration_ms: 53000, terminal_reason: 'completed', structured_output: { note: 'Done.' } }]);
@@ -200,10 +202,8 @@ function selfTest() {
   status('o/r', 7, { now: 'Hi' }, { all: () => [{ id: 1, user: old.user, body: `See ${old.body}` }], send: (...a) => quoted.push(a), raw: () => '' });
   assert.deepEqual(quoted.map((a) => a[0] + a[1]), ['POSTrepos/o/r/issues/7/comments']);
   const runs = (stage, before, spec, repo = 'o/r', pushedSha = 'h2') => { const sent = []; pushed({ repo: 'o/r', number: 98, stage, before, spec, pushedSha, note: '', reason: '' }, { one: () => ({ title: 'T', body: 'B' }), all: (url) => url.startsWith('repos/o/r/pulls?state=open') ? [{ number: 5, draft: true, head: { ref: 'agent/98-x', sha: 'h2', repo: { full_name: repo } }, base: { repo: { full_name: 'o/r' } } }] : [], send: (...a) => sent.push(a), raw: () => '' }); return sent.map((a) => `${a[1]} ${JSON.stringify(a[2])}`).join('\n'); };
-  assert.match(runs('write-tests', 'h1'), /issues\/98\/comments \{"body":"<!-- write-tests v1 spec=[0-9a-f]{12} -->"\}/, 'a tests run that pushed records the spec it wrote tests for');
-  assert.match(runs('write-tests', 'h1', 'abcdef123456'), /<!-- write-tests v1 spec=abcdef123456 -->/, 'the marker names the spec the run started from');
-  assert.doesNotMatch(runs('write-tests', 'h2'), /write-tests v1 spec=/, 'a tests run whose push was refused records no spec');
-  assert.match(runs('write-tests', 'h1', '', 'x/r'), /issues\/98\/labels/, 'a fork pull request is not the task draft');
+  assert.match(runs('write-tests', 'h1'), /issues\/98\/comments \{"body":"<!-- write-tests v1 spec=[0-9a-f]{12} -->"\}/, 'a tests run that pushed records the spec it wrote tests for'); assert.match(runs('write-tests', 'h1', 'abcdef123456'), /<!-- write-tests v1 spec=abcdef123456 -->/, 'the marker names the spec the run started from');
+  assert.doesNotMatch(runs('write-tests', 'h2'), /write-tests v1 spec=/, 'a tests run whose push was refused records no spec'); assert.match(runs('write-tests', 'h1', '', 'x/r'), /issues\/98\/labels/, 'a fork pull request is not the task draft');
   assert.match(runs('pr-loop', 'h2'), /issues\/5\/labels[\s\S]*\(pr-loop\)\. pr-loop does not start again on head h2\./, 'a pr-loop run without a push parks the pull request with its head');
   assert.doesNotMatch(runs('write-tests', 'h1', '', 'o/r', ''), /write-tests v1 spec=/, 'a head another push moved records no spec');
   assert.match(runs('write-tests', 'h1', '', 'o/r', ''), /\(write-tests\)\./, 'a write-tests run whose head another push moved parks, so it counts toward the cap');
@@ -219,7 +219,7 @@ function selfTest() {
     status('o/r', 7, { now: 'x', line: note('Wrote it.', 'deliver', 99, stats, '2026-01-02T03:04:05Z') }, { all: () => [{ ...old, body: old.body.replace(at(0), first) }], send: (...a) => sent.push(a), raw: () => '' });
     assert.equal(sent[0][2].body.includes(first), kept, first);
   }
-  console.log(`publish self-test: ${bad.length + 48 + keeps.length} checks passed`);
+  console.log(`publish self-test: ${bad.length + 50 + keeps.length} checks passed`);
 }
 
 const unlabel = (repo, numbers, io) => { for (const n of numbers) try { io.send('DELETE', `repos/${repo}/issues/${n}/labels/needs-human`, {}); } catch { } };

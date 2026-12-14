@@ -16,7 +16,7 @@ export function target(ref, issue, open) {
   return name;
 }
 
-const closers = (text) => {
+export const closers = (text) => {
   const word = '(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)', ref = '(?:[\\w.-]+\\/[\\w.-]+)?#\\d+';
   return String(text || '').replace(/^\s*(`{3,}|~{3,})[\s\S]*?(?:^ {0,3}\1[`~]* *$|(?![\s\S]))/gm, '').replace(/(`+)[^\n]*?\1/g, '').split('\n').filter((l) => new RegExp(`^ {0,3}(?:[-*] )?${word}:? ${ref}`, 'i').test(l)).flatMap((l) => [...l.matchAll(new RegExp(`\\b${word}:? (${ref})\\b`, 'gi'))].map((m) => `Fixes ${m[1]}`));
 };
@@ -65,13 +65,15 @@ function selfTest() {
   assert.equal(closes('Fixes #7', 'Fixes o/a#1, fixes o/b#2 and closes o/c#3, o/e#5\nThis fixes o/d#4 in part\n```\nFixes o/f#6\n```\nFixes o/g#7, see `fixes o/h#8` and ``fixes o/j#10``\n~~~\nFixes o/i#9'), 'Fixes #7\nFixes o/a#1\nFixes o/b#2\nFixes o/c#3\nFixes o/g#7', 'each reference after a closing word on a closing line counts; a bare reference, a closing word inside prose or code, fenced, unclosed or inline, does not');
   assert.equal(closes('Fixes #7', 'Fixes #12, fixes o/ops#111'), 'Fixes #7\nFixes #12\nFixes o/ops#111', 'a closing line may mix references in this repository and another');
   const sent = []; publish({ repo: 'o/r', ref: 'agent/7-sum', issue: 7, stage: 'write-tests' }, { all: () => [], one: () => ({ title: 't', body: 'Fixes o/ops#111', default_branch: 'main' }), send: (m, p, b) => { sent.push(b); return { number: 9 }; }, push: () => 'h' });
-  assert.equal(sent[0].body, 'Fixes #7\nFixes o/ops#111', 'a new draft closes the task and the issue it fixes in another repository');
+  assert.equal(sent[0].body, 'Fixes #7\nFixes o/ops#111', 'a new draft closes the task and the issue it fixes in another repository'); assert.equal(sent[0].draft, true);
+  sent.length = 0; publish({ repo: 'o/r', ref: 'agent/7-sum', issue: 7, stage: 'deliver', body: 'card' }, { all: () => [], one: () => ({ title: 't', body: '', default_branch: 'main' }), send: (m, p, b) => { sent.push(b); return { number: 9 }; }, push: () => 'h' });
+  assert.equal(sent[0].draft, false, 'a checks-only task opens its pull request ready from deliver');
   sent.length = 0; publish({ repo: 'o/r', ref: 'agent/7-sum', issue: 7, stage: 'write-tests' }, { all: () => [{ number: 9, body: 'Fixes #7' }], one: () => ({ title: 't', body: 'Fixes o/ops#111' }), send: (m, p, b) => { sent.push(b); return {}; }, push: () => 'h' });
   assert.deepEqual(sent, [{ body: 'Fixes #7\nFixes o/ops#111' }], 'an open pull request without a new card still gets the task\'s closing lines');
   assert.equal(closes('Card\n```\nFixes o/ops#1\n```', 'Fixes o/ops#1'), 'Card\n```\nFixes o/ops#1\n```\nFixes o/ops#1', 'a fenced example in the body is no closer');
   assert.equal(closes('Card\n    Fixes o/ops#1', 'Fixes o/ops#1\n    Fixes o/ops#2\n\tFixes o/ops#3'), 'Card\n    Fixes o/ops#1\nFixes o/ops#1', 'an indented code line is no closer, in the body or the task');
   assert.equal(closes('Fixes #7', '```\n```js\nFixes o/ops#2\n```\nFixes o/ops#1'), 'Fixes #7\nFixes o/ops#1', 'a fence closes only on a bare fence line');
-  console.log('push self-test: 23 checks passed');
+  console.log('push self-test: 25 checks passed');
 }
 
 export function publishCard({ repo, out, issue, ref, stage }, io = { one, all, send, raw }) {
@@ -94,7 +96,7 @@ export function publish({ repo, ref, issue, stage, body }, io) {
     throw e;
   }
   const { title, body: task } = io.one(`repos/${repo}/issues/${issue}`);
-  if (!pr) pr = io.send('POST', `repos/${repo}/pulls`, { title, head: ref, base: io.one(`repos/${repo}`).default_branch, body: closes(body || `Fixes #${issue}`, task), draft: true });
+  if (!pr) pr = io.send('POST', `repos/${repo}/pulls`, { title, head: ref, base: io.one(`repos/${repo}`).default_branch, body: closes(body || `Fixes #${issue}`, task), draft: stage !== 'deliver' });
   else if (body) io.send('PATCH', `repos/${repo}/pulls/${pr.number}`, { title, body: closes(body, task) });
   else if (closes(pr.body || '', task) !== (pr.body || '')) io.send('PATCH', `repos/${repo}/pulls/${pr.number}`, { body: closes(pr.body || '', task) });
   return { head, pr };

@@ -14,6 +14,7 @@ export function check({ pr, issue, comments, reviews, own, changed }) {
   if (mark?.verdict !== 'ready' || !issue.labels.some((l) => l.name === 'spec-ok')) return fail('the spec has no ready review with spec-ok');
   if (mark.sha !== specSha(issue)) return fail('the spec changed after its review');
   const lock = lockOf(reviews, own);
+  if (!lock && !pr.draft && !mark.ac.length) { const named = (changed(null) || []).filter((f) => LOCKED.test(f.filename)), grown = named.filter((f) => f.additions > 0 || f.status === 'added').map((f) => f.filename); return grown.length ? fail(`a task of review checks only adds no test or skill line: ${grown.join(', ')}`) : { ok: true, locked: false, note: `review checks only${named.length ? `; removed from tests and skills: ${named.map((f) => f.filename).join(', ')}` : ''}` }; }
   if (!lock) return pr.draft ? { ok: true, locked: false, note: 'not locked' } : fail('marked ready without a tests-ok review');
   const files = changed(lock);
   if (!files) return fail(`lock commit ${lock.slice(0, 7)} is not in the branch history`);
@@ -45,6 +46,9 @@ function selfTest() {
     ['no spec-ok', { issue: { ...issue, labels: [] } }, false, /spec-ok/],
     ['rewritten history', { changed: () => null }, false, /not in the branch history/],
     ['other pull request', { pr: { draft: false, head: { ref: 'brand-sync', repo }, base: { repo } }, comments: [] }, true, /not a lifecycle/],
+    ['ready with review checks only', { comments: [{ ...ready, body: ready.body.replace('ac=1', 'ac=') }], reviews: [] }, true, /^review checks only$/],
+    ['review checks only that trim a test', { comments: [{ ...ready, body: ready.body.replace('ac=1', 'ac=') }], reviews: [], changed: () => [{ filename: 'src/a.css', additions: 3 }, { filename: 'tests/old.test.mjs', additions: 0, deletions: 4 }] }, true, /removed from tests and skills: tests\/old\.test\.mjs/],
+    ['review checks only that edit a test', { comments: [{ ...ready, body: ready.body.replace('ac=1', 'ac=') }], reviews: [], changed: () => [{ filename: 'tests/old.test.mjs', additions: 1, deletions: 1 }, { filename: '.agents/skills/a/SKILL.md', status: 'added', additions: 0 }] }, false, /adds no test or skill line: tests\/old\.test\.mjs, \.agents\/skills\/a\/SKILL\.md/],
     ['fork pull request', { pr: { draft: false, head: { ref: 'agent/7-sum', repo: { full_name: 'x/r' } }, base: { repo } }, comments: [] }, true, /not a lifecycle/],
   ];
   for (const [title, over, ok, note] of cases) {
@@ -58,6 +62,7 @@ export function load(repo, number, io = { one, all, raw }) {
   const pr = io.one(`repos/${repo}/pulls/${number}`), n = taskOf(pr);
   const cut = ['tests/ (300 or more files changed; the list is cut)'];
   const changed = (lock) => {
+    if (!lock) return io.all(`repos/${repo}/pulls/${number}/files?per_page=100`);
     const diff = io.one(`repos/${repo}/compare/${lock}...${pr.head.sha}?per_page=1`), files = diff.files || [];
     if (!['ahead', 'identical'].includes(diff.status)) return null;
     if (files.length >= 300) return cut;

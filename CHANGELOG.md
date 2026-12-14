@@ -4,6 +4,14 @@
 
 ## Unreleased
 
+- A spec review criterion is the assertion its test makes, `Given …, When …, Then <observable> <exact value>`: the schema holds the pattern and publish refuses a Then with works, properly, correctly, as expected, should or etc. (owner, 14 December 2026).
+- A task is one whole feature of up to 8 criteria; a run of more than 4 criteria gets twice the turns and minutes, and deliver always plans a feature into parallel tasks (owner, 14 December 2026).
+- A review check names `like`, the `file:line` or exact owner text its change is compared with; a task of review checks only gets no tests run: `spec-ok` starts `deliver`, which opens a ready pull request, the lock passes without `tests-ok` and acceptance fails any added test case (owner, 14 December 2026).
+- An e2e criterion may add 80 test lines, a unit criterion 40 (meme-protocol PR 53 failed only on 172 lines for 3 e2e criteria).
+- write-tests runs the e2e command only when it added or changed an e2e test file, so a task that only deletes e2e files no longer runs the whole suite (Codex finding on PR 178).
+- `ready.mjs` and `lifecycle-ready.yml` label each pull request that is ready to merge, and the issues it closes, `ready-to-merge`, take the label off when that stops, and close the original of an issue a member opened whose body says `Moved from <owner>/<repo>#<N>`; every agent run runs it, a review event only takes labels off (owner, 14 December 2026).
+- improve starts one model run at a time per seat, since parallel runs share one usage limit (meme-protocol #50 and #51, 13 December).
+
 - The acceptance report has one `Visual proof` line that links each e2e criterion to its screenshot (up to 4, from `$PROOF_DIR` of the tests job) or names it `no image`; every gate artifact expires after 7 days, and a spec review carries at most 4 criteria (serio-focus#173).
 - The gate and agent workflows install chromium without `--with-deps`, so the e2e setup never runs apt: on ubuntu-26.04 image 20261207.23.1 some AWS runners boot with an empty Ubuntu apt source (actions/runner-images#15501), and the preinstalled Google Chrome already brings the libraries chromium needs.
 - The acceptance limits count a test case whose name the pull request also removes as an existing test, and count each test file's growth with or without criteria, so rewrapped, moved or trimmed tests no longer fail them; the tester's rules name both limits (serio-focus#168).

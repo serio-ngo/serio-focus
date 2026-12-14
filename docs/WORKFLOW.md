@@ -20,10 +20,11 @@ A stage is one skill. By hand a person runs it in Claude Code; unattended, `life
 | Stage | By hand | Unattended start | Ends with |
 |---|---|---|---|
 | `spec-review` | `/serio-focus:spec-review <N>` | A person labels the issue `spec-review` and the spec text changed since the newest trusted review, or an improve focus branch resolves | A review comment: verdict, questions, criteria `AC1…ACn`, each with the test that proves it |
-| `write-tests` | `/serio-focus:write-tests <N>` | A person labels it `spec-ok` and the newest review says `ready` for the current text, which changed since the last tests run that pushed; or a code owner requests changes before the lock | A draft pull request `agent/<N>-…`: a failing test for each behaviour no test covers yet; the repository skill when a boundary changes |
-| `deliver` | `/serio-focus:deliver task issue #<N> on pull request #<PR>` | A code owner's review starting with `tests-ok` on the head of the draft | Code, green checks, reviewer `ready`, the pull request marked ready |
+| `write-tests` | `/serio-focus:write-tests <N>` | A person labels it `spec-ok`, the newest review says `ready` for the current text and names criteria, and the text changed since the last tests run that pushed; or a code owner requests changes before the lock | A draft pull request `agent/<N>-…`: a failing test for each behaviour no test covers yet; the repository skill when a boundary changes |
+| `deliver` | `/serio-focus:deliver task issue #<N> on pull request #<PR>` | A code owner's review starting with `tests-ok` on the head of the draft; or `spec-ok` on a `ready` review with review checks only, which opens a ready pull request with no tests run | Code, green checks, reviewer `ready`, the pull request marked ready |
 | `pr-loop` | `/serio-focus:pr-loop <PR>` | After the lock: a failed CI run on the head that started after the first `tests-ok` (twice at most) or a code owner's change request; a red CI never on a head where a `pr-loop` run pushed nothing | One fix round pushed |
 | `gate` | `/serio-focus:gate <PR>` | `lifecycle-gate.yml` on every push | `test lock: pass`; the acceptance report |
+| `ready` | `node scripts/lifecycle/ready.mjs` | `lifecycle-ready.yml`: the `ready` job of every agent run (a review event only takes labels off), and a schedule in a caller with `all: true` | Label `ready-to-merge` on each open pull request that is not a draft, has merge state `clean`, no change request, no unresolved thread and, for a task, acceptance `pass` on its head, and on the issues it closes; removed when that stops; an issue a member opened whose body has the line `Moved from <owner>/<repo>#<N>` or `Copied 1:1 from <owner>/<repo>#<N>` closes that original |
 | `improve` | `/serio-focus:improve <N>` | A code owner's command; the task is assigned | Every stage runs on Actions with the instructions of the improvement branch, is audited, and is rerun after a lifecycle fix; `spec-ok` and `tests-ok` given for the code owner who runs it; the merge stays a person's |
 
 `deliver` and `pr-loop` also work on any change that is not a task: plan, red test, build, review, pull request.
@@ -73,7 +74,9 @@ Runs share no memory. They hand off through comments on the task, written and re
 | Cap | Value | Set in |
 |---|---|---|
 | Runs per repository | 1, the rest queue | `concurrency` of the caller workflow |
-| Turns and minutes per stage | `spec-review` 40, 10 · `write-tests` 80, 20 · `deliver` 160, 40 · `pr-loop` 60, 15 | `route.mjs` `CAPS` |
+| Turns and minutes per stage | `spec-review` 40, 10 · `write-tests` 80, 20 · `deliver` 160, 40 · `pr-loop` 60, 15; twice that for a review of more than 4 criteria | `route.mjs` `CAPS` |
+| Criteria per task | 8, one whole feature; each an assertion `Given …, When …, Then …` | `spec-review.schema.json` |
+| Added test lines | 40 per criterion, 80 per e2e criterion | `acceptance.mjs` |
 | Fix runs per pull request | 2 red CI runs, then `needs-human` | `route.mjs` |
 | Tests runs per task | 2, pushed or parked, then `needs-human` with one decision | `route.mjs` |
 | Agents at once; agents starting agents | 4; none | `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`, `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` in `lifecycle-agent.yml`; in your own settings for sessions by hand |
@@ -85,7 +88,7 @@ Runs share no memory. They hand off through comments on the task, written and re
 | Rule | Held by |
 |---|---|
 | Only a person merges | The model session of an unattended run holds a read-only token and no App key. `push.mjs`, in the publish job, pushes its commits to `agent/<N>-…` only, never forced, and opens the pull request. A public repository also needs a ruleset that restricts updates of the default branch: `route.mjs` starts nothing without one |
-| No test before `spec-ok`, no code before `tests-ok` | `route.mjs` |
+| No test before `spec-ok`, no code before `tests-ok`; a task of review checks only gets no test and no lock, and its acceptance fails on any added test case | `route.mjs`, `lock.mjs`, `acceptance.mjs` |
 | The chat never leaves the chat: no eight words in a row the owner typed go into an issue, pull request, comment, commit or tag from a local session | The guard |
 | Tests, skills and the spec do not change after their gate | `lock.mjs`, in a job that never runs pull request code |
 | Only people start a stage; only code owners lock or request changes; except `improve` started by a code owner, which gives `spec-ok` and `tests-ok` for that owner, and the merge stays a person's | `route.mjs`: actor type `User`, `CODEOWNERS` |

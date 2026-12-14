@@ -78,6 +78,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node plugins/serio-focus/scripts/lifecycle/route.mjs
 
+  ready:
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    uses: serio-ngo/serio-focus/.github/workflows/lifecycle-ready.yml@main
+    secrets: inherit
+    with:
+      runner: ${{ inputs.runner }}
+      focus_ref: ${{ inputs.focus_ref }}
+      remove_only: ${{ github.event_name == 'pull_request_review' }}
+
   agent:
     name: ${{ needs.route.outputs.stage || 'agent' }}
     needs: route
