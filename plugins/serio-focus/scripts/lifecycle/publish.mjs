@@ -52,6 +52,7 @@ export const uncited = (held, tree, read) => (held || []).filter((h) => {
   const [, file, n] = /^(.+?):(\d+)/.exec(h?.where || '') || [], hits = file ? tree.filter((p) => p === file || p.endsWith(`/${file}`)) : [];
   return hits.length !== 1 || read(hits[0]).split('\n').length < +n;
 }).map((h) => h.where);
+export const cited = (out, spec = '') => { const at = (c) => /^[^\s:]+:\d+/.test(c.like || ''); return { lines: [...(out.held || []), ...(out.checks || []).filter(at).map((c) => ({ where: c.like }))], copy: (out.checks || []).filter((c) => !at(c) && !String(spec).includes(c.like)).map((c) => c.like) }; };
 
 export function comment(out, sha, extra = '', spec = '') {
   if (refusal(out, extra, spec)) return null;
@@ -155,7 +156,7 @@ function selfTest() {
   assert.equal(refusal({ verdict: 'questions', criteria: [from(1)], held: [], questions: [q] }, '', spec), '');
   assert.match(refusal(trace([from(1, 'e2e'), from(3), from(9)]), '', spec), /from 9 names no owner criterion/);
   const tree = ['src/a/b.ext', 'x/y.ext', 'z/y.ext'], five = () => '1\n2\n3\n4\n5';
-  assert.deepEqual(uncited(['b.ext:3', 'src/a/b.ext:5-6', 'b.ext:9', 'none.ext:1', 'y.ext:1', 'nowhere'].map((where) => ({ where })), tree, five), ['b.ext:9', 'none.ext:1', 'y.ext:1', 'nowhere'], 'a held line must exist in exactly one file of the default branch');
+  assert.deepEqual(uncited(['b.ext:3', 'src/a/b.ext:5-6', 'b.ext:9', 'none.ext:1', 'y.ext:1', 'nowhere'].map((where) => ({ where })), tree, five), ['b.ext:9', 'none.ext:1', 'y.ext:1', 'nowhere'], 'a held line must exist in exactly one file of the default branch'); assert.deepEqual(cited({ held: [{ where: 'a.ext:1' }], checks: [{ text: 'x', like: 'src/b.css:4' }, { text: 'y', like: 'Zapisz' }, { text: 'z', like: 'Wyślij teraz' }] }, 'Button reads "Zapisz"'), { lines: [{ where: 'a.ext:1' }, { where: 'src/b.css:4' }], copy: ['Wyślij teraz'] }, 'a check cites a line of the default branch or copy the issue holds');
   const defect = [], dio = { one: () => ({ title: 'T', body: 'B' }), all: () => [], send: (...a) => defect.push(a), raw: () => '' };
   pushed({ repo: 'o/r', number: 98, stage: 'write-tests', before: 'h1', spec: 'abcdef123456', note: 'Spec defect: AC1 holds at a/b.ext:3', reason: '' }, dio);
   const bodies = defect.map((a) => a[2].body || '').join('\n'), parked = bodies.split('\n').find((l) => l.startsWith('- **needs-human**'));
@@ -288,9 +289,8 @@ function main() {
   let out = null;
   try { out = scrub(ev.structured ?? JSON.parse(file ? readFileSync(file, 'utf8') : process.env.STRUCTURED_OUTPUT)); } catch { }
   const issue = one(`repos/${repo}/issues/${number}`), body = comment(out, process.env.SPEC_SHA || specSha(issue), '', issue.body || '');
-  const branch = body && out.held?.length ? one(`repos/${repo}`).default_branch : '';
-  const lost = branch ? uncited(out.held, one(`repos/${repo}/git/trees/${branch}?recursive=1`).tree.map((t) => t.path), (p) => raw(`repos/${repo}/contents/${p}?ref=${branch}`)) : [];
-  const reason = body ? lost.length && `held lines missing on ${branch}: ${tidy(lost.join(', '))}` : refusal(out, '', issue.body || '');
+  const refs = body ? cited(out, issue.body || '') : { lines: [], copy: [] }, branch = refs.lines.length ? one(`repos/${repo}`).default_branch : '', lost = [...(branch ? uncited(refs.lines, one(`repos/${repo}/git/trees/${branch}?recursive=1`).tree.map((t) => t.path), (p) => raw(`repos/${repo}/contents/${p}?ref=${branch}`)) : []), ...refs.copy];
+  const reason = body ? lost.length && `cited lines missing on ${branch || 'the default branch'} or copy missing from the issue: ${tidy(lost.join(', '))}` : refusal(out, '', issue.body || '');
   if (reason) { park(repo, number, `the spec review returned no valid result (${reason}): ${runLink()}`); process.exit(1); }
   posted({ repo, number, body });
   say(ev.note || out.note, number, 'spec-review');
