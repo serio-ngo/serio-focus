@@ -41,7 +41,7 @@ export function sweep(repo, io, cross = io, { removeOnly = false, wait = () => {
     const why = verdict({ pr: keep ? { ...pr, mergeable: true, mergeable_state: 'clean' } : pr, reviews: io.all(`repos/${repo}/pulls/${number}/reviews?per_page=100`), open, comments: taskOf(pr) ? io.all(`repos/${repo}/issues/${number}/comments?per_page=100`) : [] });
     log.push(`${repo}#${number}: ${why || (keep ? 'labels kept' : 'ready')} ${keep && !why ? '' : label(io, repo, number, pr.labels, !why)}`.trim());
     const trusted = taskOf(pr) || TRUSTED.includes(pr.author_association);
-    for (const k of refs(repo, pr.body).filter((k) => trusted || k.startsWith(`${repo.toLowerCase()}#`))) ready.set(k, ready.get(k) === true || (keep && !why ? 'keep' : !why));
+    for (const k of refs(repo, pr.body).filter((k) => trusted || k.startsWith(`${repo.toLowerCase()}#`))) ready.set(k, ready.get(k) === true || (keep && !why ? (ready.get(k) === false ? false : 'keep') : !why));
   } catch (e) { log.push(`${repo}#${number}: not swept: ${String(e.message).split('\n')[0].slice(0, 120)}`); }
   for (const i of io.all(`repos/${repo}/issues?state=open&labels=${LABEL}&per_page=100`).filter((i) => !i.pull_request)) if (!ready.has(`${repo.toLowerCase()}#${i.number}`)) ready.set(`${repo.toLowerCase()}#${i.number}`, false);
   for (const [k, on] of ready) if (on !== 'keep' && !(removeOnly && on)) {
@@ -50,14 +50,14 @@ export function sweep(repo, io, cross = io, { removeOnly = false, wait = () => {
   }
   for (const i of removeOnly ? [] : io.all(`repos/${repo}/issues?state=open&per_page=100`).filter((i) => !i.pull_request && TRUSTED.includes(i.author_association) && MOVED.test(i.body || ''))) {
     const [, r, n] = MOVED.exec(i.body), via = r.toLowerCase() === repo.toLowerCase() ? io : cross;
-    if (via === io && Number(n) === i.number) continue;
+    if ((via === io && Number(n) === i.number) || (via !== io && i.author_association === 'COLLABORATOR')) continue;
     try {
       const src = via.one(`repos/${r}/issues/${n}`);
       if (src.state !== 'open' || src.pull_request) continue;
       via.send('POST', `repos/${r}/issues/${n}/comments`, { body: `Moved to ${repo}#${i.number}; this copy is closed so the task has one home.` });
       via.send('PATCH', `repos/${r}/issues/${n}`, { state: 'closed', state_reason: 'not_planned' });
       log.push(`${r}#${n}: closed, moved to ${repo}#${i.number}`);
-    } catch (e) { log.push(`${r}#${n}: moved original not closed: ${String(e.message).split('\n')[0].slice(0, 120)}`); }
+    } catch (e) { if (!/404/.test(e.message)) log.push(`${r}#${n}: moved original not closed: ${String(e.message).split('\n')[0].slice(0, 120)}`); }
   }
   return log;
 }
@@ -134,7 +134,7 @@ function main() {
   const opts = { removeOnly: process.env.REMOVE_ONLY === 'true', wait: () => execFileSync('sleep', ['5']) };
   try {
     const repos = process.env.ALL === 'true' ? cross.all('installation/repositories?per_page=100').flatMap((p) => p.repositories || p).filter((r) => !r.archived && !skip.includes(r.name)).map((r) => r.full_name) : [here];
-    for (const repo of repos) { const log = sweep(repo, repo === here ? own : cross, cross, opts); console.log(log.join('\n')); if (log.some((l) => /not swept|not reached|not closed/.test(l))) process.exitCode = 1; }
+    for (const repo of repos) try { const log = sweep(repo, repo === here ? own : cross, cross, opts); console.log(log.join('\n')); if (log.some((l) => /not swept|not reached|not closed/.test(l))) process.exitCode = 1; } catch (e) { console.log(`${repo}: not swept: ${String(e.message).split('\n')[0].slice(0, 160)}`); process.exitCode = 1; }
   } catch (e) { console.log(`not swept: ${String(e.message).split('\n')[0].slice(0, 160)}`); process.exitCode = 1; }
 }
 
