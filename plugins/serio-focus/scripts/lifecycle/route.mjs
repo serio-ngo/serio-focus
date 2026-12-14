@@ -23,10 +23,12 @@ export function route(name, ev, s) {
     if (!login) return stop('the issue has no assignee', tell);
     return { stage, issue, assignee: login, ...extra, focus: focus(issue), size: specMarker(s.comments?.(issue) || [], s.own)?.ac.length || 0 };
   };
+  const optedIn = (n) => (s.issue(n).labels || []).some((l) => (l.name || l) === 'spec-ok');
   const checksOnly = (n) => { const m = specMarker(s.comments(n), s.own); return m?.verdict === 'ready' && m.sha === specSha(s.issue(n)) && !m.ac.length; };
   const tests = (n, extra = {}) => {
     const wrote = s.comments(n).filter((c) => robot(c.user)).map((c) => /^<!-- write-tests v1 spec=([0-9a-f]{12}) -->$/.exec(c.body || '')?.[1]).filter(Boolean);
     const draft = s.openPulls().find((p) => taskOf(p) === n), spec = specSha(s.issue(n));
+    if (!extra.accept && checksOnly(n) && !optedIn(n)) return stop('the review holds review checks only: a code owner adds spec-ok to start deliver', n);
     if (extra.accept ? !/^\| AC\d+ \|/m.test(extra.accept) : checksOnly(n)) return draft && !draft.draft ? stop(`pull request #${draft.number} delivers this task; request changes on it`, n) : run('deliver', n, { spec, ...extra, ...(draft ? { pr: draft.number, ref: draft.head.ref, sha: draft.head.sha } : {}) });
     const log = [n, draft?.number].filter(Boolean).flatMap((k) => s.comments(k)).filter((c) => isStatus(c, s.own)).flatMap((c) => statusLog(c.body));
     const free = new Set(log.map((l) => FREE_TESTS.exec(l)?.[1]).filter(Boolean));
@@ -68,7 +70,7 @@ export function route(name, ev, s) {
     const at = { pr: pr.number, ref: pr.head.ref, sha: pr.head.sha };
     if (testsOk(ev.review.body) && ev.review.state !== 'changes_requested') return !pr.draft ? stop('tests-ok on a ready pull request', pr.number) : ev.review.commit_id === pr.head.sha ? run('deliver', n, at) : stop('tests-ok is not on the current head', pr.number);
     if (ev.review.state !== 'changes_requested') return stop('review is not routed');
-    if (!lockOf(s.reviews(pr.number), s.own) && !checksOnly(n)) return tests(n, at);
+    if (!lockOf(s.reviews(pr.number), s.own) && !(checksOnly(n) && optedIn(n))) return tests(n, at);
     return run('pr-loop', n, at);
   }
   if (name === 'workflow_run' && ev.action === 'completed') {
@@ -78,7 +80,7 @@ export function route(name, ev, s) {
     const pr = s.pulls(w.head_branch).find((p) => p.head.sha === w.head_sha);
     if (!pr) return stop('stale head or no open pull request');
     const reviews = s.reviews(pr.number), lock = lockReview(reviews, s.own);
-    if (!lock && !checksOnly(issueOf(pr.head.ref))) return stop('no test lock yet');
+    if (!lock && !(checksOnly(issueOf(pr.head.ref)) && optedIn(issueOf(pr.head.ref)))) return stop('no test lock yet');
     if (lock && w.created_at < reviews.find((r) => owns(r.user, s.own) && testsOk(r.body)).submitted_at) return stop('CI started before the first test lock');
     if (fixMarkers(s.comments(pr.number)).some((f) => f.run === w.id && f.attempt === w.run_attempt)) return stop('duplicate CI event');
     if (idle(pr)) return stop('a pr-loop run pushed nothing on this head');
@@ -111,7 +113,7 @@ function selfTest() {
 - **needs-human**: the write-tests run did not finish: https://github.com/o/r/actions/runs/123. The agent said: limit reached <!-- park at=2026-01-03T00:00:01Z -->` });
   const parked = (why) => ({ user: actions, body: `<!-- lifecycle-status v1 -->\n\n**Log**\n- **needs-human**: ${why} <!-- park at=2026-01-03T00:00:00Z -->` });
   const idle = (head) => parked(`the run ended without a new push: u (pr-loop). pr-loop does not start again on head ${head}.`);
-  const edited = { ...issue, body: 'AC1 edited' }, readyEdited = { user: actions, body: `<!-- spec-review v1 sha=${specSha(edited)} verdict=ready ac=1 -->` };
+  const okIssue = { ...issue, labels: [{ name: 'spec-ok' }] }, edited = { ...issue, body: 'AC1 edited' }, readyEdited = { user: actions, body: `<!-- spec-review v1 sha=${specSha(edited)} verdict=ready ac=1 -->` };
   const pr = { number: 9, state: 'open', draft: true, head: { ref: 'agent/7-sum', sha: 'h1', repo: { full_name: 'o/r' } }, base: { repo: { full_name: 'o/r' } } };
   const state = (over = {}) => ({ repo: 'o/r', guarded: true, failures: () => [], own: owners('* @ada\n'), issue: () => issue, comments: () => [ready], reviews: () => [lock], pulls: () => [pr], openPulls: () => [pr], pull: () => pr, ...over });
   const label = (name, sender = ada) => ({ action: 'labeled', label: { name }, sender, issue: { number: 7 } });
@@ -178,11 +180,13 @@ function selfTest() {
     ['red CI on a new head after a pr-loop run pushed nothing', 'workflow_run', ci(), state({ comments: () => [idle('h0')] }), 'pr-loop'],
     ['forged no-push status', 'workflow_run', ci(), state({ comments: () => [{ ...idle('h1'), user: eve }] }), 'pr-loop'],
     ['a note that quotes the no-push line', 'workflow_run', ci(), state({ comments: () => [{ user: actions, body: '<!-- lifecycle-status v1 -->\n\n**Log**\n- Note (pr-loop): pr-loop does not start again on head h1. <!-- step-note stage=pr-loop run=1 -->' }] }), 'pr-loop'],
-    ['spec-ok on a review with checks only starts deliver', 'issues', label('spec-ok'), state({ comments: () => [none] }), 'deliver'],
-    ['spec-ok on a checks-only task whose pull request is ready', 'issues', label('spec-ok'), state({ comments: () => [none], openPulls: () => [{ ...pr, draft: false }] }), undefined],
-    ['a change request on a checks-only task', 'pull_request_review', review('fix the colour', 'changes_requested'), state({ reviews: () => [], comments: () => [none] }), 'pr-loop'],
-    ['red CI on a checks-only task', 'workflow_run', ci(), state({ reviews: () => [], comments: () => [none] }), 'pr-loop'],
-    ['spec-ok on a checks-only task after two tests runs', 'issues', label('spec-ok'), state({ comments: () => [none, ...['a', 'b'].map((x) => ({ user: actions, body: `<!-- write-tests v1 spec=${x.repeat(12)} -->` }))], openPulls: () => [] }), 'deliver'],
+    ['spec-ok on a review with checks only starts deliver', 'issues', label('spec-ok'), state({ issue: () => okIssue, comments: () => [none] }), 'deliver'],
+    ['spec-ok on a checks-only task whose pull request is ready', 'issues', label('spec-ok'), state({ issue: () => okIssue, comments: () => [none], openPulls: () => [{ ...pr, draft: false }] }), undefined],
+    ['a change request on a checks-only task', 'pull_request_review', review('fix the colour', 'changes_requested'), state({ reviews: () => [], comments: () => [none], issue: () => okIssue }), 'pr-loop'],
+    ['red CI on a checks-only task', 'workflow_run', ci(), state({ reviews: () => [], comments: () => [none], issue: () => okIssue }), 'pr-loop'],
+    ['a change request on a checks-only task without spec-ok', 'pull_request_review', review('fix the colour', 'changes_requested'), state({ reviews: () => [], comments: () => [none] }), undefined],
+    ['red CI on a checks-only task without spec-ok', 'workflow_run', ci(), state({ reviews: () => [], comments: () => [none] }), undefined],
+    ['spec-ok on a checks-only task after two tests runs', 'issues', label('spec-ok'), state({ issue: () => okIssue, comments: () => [none, ...['a', 'b'].map((x) => ({ user: actions, body: `<!-- write-tests v1 spec=${x.repeat(12)} -->` }))], openPulls: () => [] }), 'deliver'],
     ['a change request on a checks-only task whose spec changed', 'pull_request_review', review('fix the colour', 'changes_requested'), state({ reviews: () => [], comments: () => [none], issue: () => edited }), 'write-tests'],
     ['a failed pr-loop park that quotes the no-push line', 'workflow_run', ci(), state({ comments: () => [parked('the pr-loop run did not finish: u. The agent said: the run ended without a new push: u (pr-loop). pr-loop does not start again on head h1.')] }), 'pr-loop'],
   ];
@@ -211,7 +215,7 @@ function selfTest() {
   const held = route('workflow_run', ci(), state({ jobs: () => lockOnly }));
   assert.deepEqual([held.tell, held.marker, held.park], [9, undefined, undefined]);
   assert.ok(held.stop.endsWith('https://github.com/o/r/compare/h1...h1 and accept with a tests-ok review on the head. Any other cause: fix the spec review or spec-ok it names. Then gh run rerun 5 --failed -R o/r'), held.stop);
-  assert.deepEqual([route('issues', label('spec-ok'), state({ comments: () => [none] })).sha, route('issues', label('spec-ok'), state({ comments: () => [none], openPulls: () => [] })).ref], ['h1', undefined], 'a checks-only deliver continues an open draft, else starts from the default branch');
+  assert.deepEqual([route('issues', label('spec-ok'), state({ issue: () => okIssue, comments: () => [none] })).sha, route('issues', label('spec-ok'), state({ issue: () => okIssue, comments: () => [none], openPulls: () => [] })).ref], ['h1', undefined], 'a checks-only deliver continues an open draft, else starts from the default branch');
   assert.deepEqual([caps('deliver', 4), caps('deliver', 6), caps('none')], [[160, 40], [320, 80], [0, 1]], 'a feature of more than 4 criteria gets twice the turns and minutes');
   console.log(`route self-test: ${cases.length + tells.length + 18} checks passed`);
 }
