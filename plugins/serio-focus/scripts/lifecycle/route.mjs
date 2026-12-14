@@ -27,12 +27,12 @@ export function route(name, ev, s) {
   const tests = (n, extra = {}) => {
     const wrote = s.comments(n).filter((c) => robot(c.user)).map((c) => /^<!-- write-tests v1 spec=([0-9a-f]{12}) -->$/.exec(c.body || '')?.[1]).filter(Boolean);
     const draft = s.openPulls().find((p) => taskOf(p) === n), spec = specSha(s.issue(n));
+    if (extra.accept ? !/^\| AC\d+ \|/m.test(extra.accept) : checksOnly(n)) return draft && !draft.draft ? stop(`pull request #${draft.number} delivers this task; request changes on it`, n) : run('deliver', n, { spec, ...extra, ...(draft ? { pr: draft.number, ref: draft.head.ref, sha: draft.head.sha } : {}) });
     const log = [n, draft?.number].filter(Boolean).flatMap((k) => s.comments(k)).filter((c) => isStatus(c, s.own)).flatMap((c) => statusLog(c.body));
     const free = new Set(log.map((l) => FREE_TESTS.exec(l)?.[1]).filter(Boolean));
     const runs = wrote.length + log.filter((l) => TESTS_PARK.test(l) && !free.has(/\/actions\/runs\/(\d+)/.exec(l)?.[1])).length;
     if (runs > 1) return { park: n, stop: `write-tests ran ${runs} times. Decide: write the tests by hand with /serio-focus:write-tests ${n}, or close the task` };
     if (!extra.pr && wrote.at(-1) === spec) return stop('the tests were written for this spec text; edit the spec to write them again, or request changes on the draft', n);
-    if (extra.accept ? !/^\| AC\d+ \|/m.test(extra.accept) : checksOnly(n)) return draft && !draft.draft ? stop(`pull request #${draft.number} delivers this task; request changes on it`, n) : run('deliver', n, { spec, ...extra, ...(draft ? { pr: draft.number, ref: draft.head.ref, sha: draft.head.sha } : {}) });
     return run('write-tests', n, { sha: draft?.head.sha, spec, ...extra });
   };
   const idle = (pr) => s.comments(pr.number).some((c) => isStatus(c, s.own) && statusLog(c.body).some((l) => NO_PUSH.exec(l)?.[1] === pr.head.sha));
@@ -182,6 +182,7 @@ function selfTest() {
     ['spec-ok on a checks-only task whose pull request is ready', 'issues', label('spec-ok'), state({ comments: () => [none], openPulls: () => [{ ...pr, draft: false }] }), undefined],
     ['a change request on a checks-only task', 'pull_request_review', review('fix the colour', 'changes_requested'), state({ reviews: () => [], comments: () => [none] }), 'pr-loop'],
     ['red CI on a checks-only task', 'workflow_run', ci(), state({ reviews: () => [], comments: () => [none] }), 'pr-loop'],
+    ['spec-ok on a checks-only task after two tests runs', 'issues', label('spec-ok'), state({ comments: () => [none, ...['a', 'b'].map((x) => ({ user: actions, body: `<!-- write-tests v1 spec=${x.repeat(12)} -->` }))], openPulls: () => [] }), 'deliver'],
     ['a change request on a checks-only task whose spec changed', 'pull_request_review', review('fix the colour', 'changes_requested'), state({ reviews: () => [], comments: () => [none], issue: () => edited }), 'write-tests'],
     ['a failed pr-loop park that quotes the no-push line', 'workflow_run', ci(), state({ comments: () => [parked('the pr-loop run did not finish: u. The agent said: the run ended without a new push: u (pr-loop). pr-loop does not start again on head h1.')] }), 'pr-loop'],
   ];
