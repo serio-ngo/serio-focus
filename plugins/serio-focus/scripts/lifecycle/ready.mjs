@@ -6,7 +6,7 @@ import { closers } from './push.mjs';
 import { all, flag, one, repoOf, robot, send, taskOf } from '../lib/lifecycle.mjs';
 
 export const LABEL = 'ready-to-merge';
-const THREADS = 'query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:100){nodes{isResolved}}}}}';
+const THREADS = 'query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:100){totalCount nodes{isResolved}}}}}';
 export const MOVED = /^\s*(?:Moved|Copied 1:1) from ([\w.-]+\/[\w.-]+)#(\d+)\.?\s*$/im;
 const TRUSTED = ['OWNER', 'MEMBER', 'COLLABORATOR'];
 
@@ -37,7 +37,8 @@ export function sweep(repo, io, cross = io, { removeOnly = false, wait = () => {
     let pr = io.one(`repos/${repo}/pulls/${number}`);
     if (pr.mergeable === null) { wait(); pr = io.one(`repos/${repo}/pulls/${number}`); }
     const [o, r] = repo.split('/'), keep = pr.mergeable === null || removeOnly;
-    const open = (io.send('POST', 'graphql', { query: THREADS, variables: { o, r, n: number } })?.data?.repository?.pullRequest?.reviewThreads?.nodes || []).filter((t) => !t.isResolved).length;
+    const t = io.send('POST', 'graphql', { query: THREADS, variables: { o, r, n: number } })?.data?.repository?.pullRequest?.reviewThreads || {}, seen = t.nodes || [];
+    const open = seen.filter((x) => !x.isResolved).length + Math.max(0, (t.totalCount ?? seen.length) - seen.length);
     const why = verdict({ pr: keep ? { ...pr, mergeable: true, mergeable_state: 'clean' } : pr, reviews: io.all(`repos/${repo}/pulls/${number}/reviews?per_page=100`), open, comments: taskOf(pr) ? io.all(`repos/${repo}/issues/${number}/comments?per_page=100`) : [] });
     log.push(`${repo}#${number}: ${why || (keep ? 'labels kept' : 'ready')} ${keep && !why ? '' : label(io, repo, number, pr.labels, !why)}`.trim());
     const trusted = taskOf(pr) || TRUSTED.includes(pr.author_association);
@@ -94,12 +95,12 @@ function selfTest() {
     const got = verdict({ reviews: [], open: 0, comments: [], ...input });
     if (want === '') assert.equal(got, '', title); else assert.match(got, want, title);
   }
-  const fake = (prs, issues, threads = 0) => {
+  const fake = (prs, issues, threads = 0, total = threads) => {
     const calls = [];
     return { calls, io: {
       one: (p) => { if (p.includes('/labels/')) throw new Error('HTTP 404'); const n = Number(p.split('/').pop()); return p.includes('/pulls/') ? prs.find((x) => x.number === n) : issues.find((x) => p.startsWith(`repos/${x.repo}/`) && x.number === n); },
       all: (p) => p.includes('/pulls?') ? prs : p.includes('/reviews') || p.includes('/comments') ? [] : issues.filter((x) => p.startsWith(`repos/${x.repo}/`) && (!p.includes(`labels=${LABEL}`) || x.labels.some((l) => l.name === LABEL))),
-      send: (m, p, b) => { if (p === 'graphql') return { data: { repository: { pullRequest: { reviewThreads: { nodes: Array(threads).fill({ isResolved: false }) } } } } }; calls.push(`${m} ${p}${b?.state ? ` ${b.state}` : ''}`); return {}; },
+      send: (m, p, b) => { if (p === 'graphql') return { data: { repository: { pullRequest: { reviewThreads: { totalCount: total, nodes: Array(threads).fill({ isResolved: false }) } } } } }; calls.push(`${m} ${p}${b?.state ? ` ${b.state}` : ''}`); return {}; },
     } };
   };
   const issue = (repo, number, labels = [], body = '', author_association = 'OWNER') => ({ repo, number, state: 'open', labels, body, author_association });
@@ -109,6 +110,9 @@ function selfTest() {
   const two = fake([pr({ labels: [{ name: LABEL }] })], [issue('o/r', 7, [{ name: LABEL }])], 1);
   sweep('o/r', two.io);
   assert.deepEqual(two.calls, ['POST repos/o/r/labels', `DELETE repos/o/r/issues/9/labels/${LABEL}`, `DELETE repos/o/r/issues/7/labels/${LABEL}`], 'an unresolved thread takes the label off the pull request and its issue');
+  const paged = fake([pr({ labels: [{ name: LABEL }] })], [issue('o/r', 7, [{ name: LABEL }])], 0, 101);
+  sweep('o/r', paged.io);
+  assert.deepEqual(paged.calls, ['POST repos/o/r/labels', `DELETE repos/o/r/issues/9/labels/${LABEL}`, `DELETE repos/o/r/issues/7/labels/${LABEL}`], 'review threads past the first page count as unresolved');
   const moved = fake([], [issue('o/r', 4, [], 'Body\nMoved from o/ops#216\n'), issue('o/ops', 216), issue('o/ops', 217), issue('o/ops', 218), issue('o/r', 6, [], 'Moved from o/ops#217 for later'), issue('o/r', 8, [], 'Moved from o/ops#218', 'NONE'), issue('o/r', 10, [], 'Moved from o/r#10')]);
   sweep('o/r', moved.io);
   assert.deepEqual(moved.calls, ['POST repos/o/r/labels', 'POST repos/o/ops/issues/216/comments', 'PATCH repos/o/ops/issues/216 closed'], 'an issue moved 1:1 by a member closes its original; prose, a stranger\'s issue or a self reference closes nothing');
@@ -126,7 +130,7 @@ function selfTest() {
   sweep('o/r', asked.io, asked.io, { removeOnly: true });
   assert.deepEqual(asked.calls, ['POST repos/o/r/labels', `DELETE repos/o/r/issues/9/labels/${LABEL}`, `DELETE repos/o/r/issues/7/labels/${LABEL}`], 'a change request takes the label off at once');
   assert.deepEqual(refs('o/r', 'Fixes #7\nFixes O/Ops#3\nsee #8'), ['o/r#7', 'o/ops#3']);
-  console.log(`ready self-test: ${cases.length + 8} checks passed`);
+  console.log(`ready self-test: ${cases.length + 9} checks passed`);
 }
 
 function main() {
