@@ -60,6 +60,7 @@ export function route(name, ev, s) {
       const accept = comment({ verdict: 'ready', criteria, checks: kept ? [{ text: kept }] : [] }, specSha(s.issue(n)), `Accepted by ${ev.sender.login} without a ready review; open questions stay on the earlier review.`, s.issue(n).body);
       return accept ? tests(n, { bypass: ev.sender.login, accept }) : stop('no reviewed criteria to accept yet: add spec-review first', n);
     }
+    if (checksOnly(n) && !owns(ev.sender, s.own)) return stop('a review with review checks only has no test lock, so only a code owner\'s spec-ok starts deliver', n);
     return tests(n);
   }
   if (name === 'pull_request_review' && ev.action === 'submitted') {
@@ -186,6 +187,7 @@ function selfTest() {
     ['red CI on a checks-only task', 'workflow_run', ci(), state({ reviews: () => [], comments: () => [none], issue: () => okIssue }), 'pr-loop'],
     ['a change request on a checks-only task without spec-ok', 'pull_request_review', review('fix the colour', 'changes_requested'), state({ reviews: () => [], comments: () => [none] }), undefined],
     ['red CI on a checks-only task without spec-ok', 'workflow_run', ci(), state({ reviews: () => [], comments: () => [none] }), undefined],
+    ['spec-ok on a checks-only task from a non-owner', 'issues', label('spec-ok', eve), state({ issue: () => okIssue, comments: () => [none], openPulls: () => [] }), undefined],
     ['spec-ok on a checks-only task after two tests runs', 'issues', label('spec-ok'), state({ issue: () => okIssue, comments: () => [none, ...['a', 'b'].map((x) => ({ user: actions, body: `<!-- write-tests v1 spec=${x.repeat(12)} -->` }))], openPulls: () => [] }), 'deliver'],
     ['a change request on a checks-only task whose spec changed', 'pull_request_review', review('fix the colour', 'changes_requested'), state({ reviews: () => [], comments: () => [none], issue: () => edited }), 'write-tests'],
     ['a failed pr-loop park that quotes the no-push line', 'workflow_run', ci(), state({ comments: () => [parked('the pr-loop run did not finish: u. The agent said: the run ended without a new push: u (pr-loop). pr-loop does not start again on head h1.')] }), 'pr-loop'],
