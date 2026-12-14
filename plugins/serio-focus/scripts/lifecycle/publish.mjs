@@ -22,7 +22,7 @@ export const why = (reason) => (clean(reason, 300) ? ` The agent said: ${tidy(re
 export const note = (text, stage, run, stats = '', at = new Date().toISOString().slice(0, 19) + 'Z') => { const t = redact(String(text || `The ${stage} run ended without a note.`)).slice(0, 280); return clean(t, 280) ? `Note (${stage}): ${tidy(t)}\n\n<!-- step-note stage=${stage} run=${run}${/^turns=\d+ usd=\d+(\.\d+)? denied=\d+$/.test(stats) ? ` ${stats}` : ''} at=${at} -->` : null; };
 const say = (text, target, stage = process.env.STAGE, io, repo) => { const body = note(text, stage, process.env.GITHUB_RUN_ID || 'local', process.env.STATS); if (body) try { status(repo || flag('--repo') || repoOf(), target, { now: body.split('\n')[0], line: body }, io); } catch { } };
 
-const ownerLevels = (spec) => (/### Acceptance criteria\n([\s\S]*?)(?=\n###|$)/i.exec((spec || '').replace(/\r\n/g, '\n'))?.[1] || '').split('\n').filter((l) => /^\d+\.\s/.test(l)).map((l) => (/^\d+\.\s+\*\*[^*]*e2e/i.test(l) || /Level: e2e/i.test(l) ? 'e2e' : 'other'));
+export const ownerLevels = (spec) => (/### Acceptance criteria\n([\s\S]*?)(?=\n###|$)/i.exec((spec || '').replace(/\r\n/g, '\n'))?.[1] || '').split('\n').filter((l) => /^\d+\.\s/.test(l)).map((l) => (/^\d+\.\s+\*\*[^*]*e2e/i.test(l) || /Level: e2e/i.test(l) ? 'e2e' : 'other'));
 
 export function refusal(out, extra = '', spec = '') {
   if (!out || !['ready', 'questions'].includes(out.verdict)) return 'the verdict is not ready or questions';

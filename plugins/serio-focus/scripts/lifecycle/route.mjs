@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { check } from './lock.mjs';
-import { comment, note } from './publish.mjs';
+import { comment, note, ownerLevels } from './publish.mjs';
 import { all, fixMarkers, isStatus, issueOf, lockOf, lockReview, NO_PUSH, one, owners, ownersOf, owns, park, person, robot, send, specComment, specMarker, status, specSha, statusLog, taskOf, TESTS_PARK, FREE_TESTS, testsOk } from '../lib/lifecycle.mjs';
 
 const FOCUS = new URL(JSON.parse(readFileSync(new URL('../../.claude-plugin/plugin.json', import.meta.url))).repository).pathname.slice(1);
@@ -21,7 +21,7 @@ export function route(name, ev, s) {
     if (!s.guarded && !s.private) return stop('the default branch has no ruleset that restricts updates', tell);
     if (!s.own.size) return stop('CODEOWNERS names no person; team owners are not resolved', tell);
     if (!login) return stop('the issue has no assignee', tell);
-    return { stage, issue, assignee: login, ...extra, focus: focus(issue), size: specMarker(s.comments?.(issue) || [], s.own)?.ac.length || 0 };
+    return { stage, issue, assignee: login, ...extra, focus: focus(issue), size: stage === 'spec-review' ? ownerLevels(s.issue(issue).body).length : specMarker(s.comments?.(issue) || [], s.own)?.ac.length || 0 };
   };
   const optedIn = (n) => (s.issue(n).labels || []).some((l) => (l.name || l) === 'spec-ok');
   const checksOnly = (n) => { const m = specMarker(s.comments(n), s.own); return m?.verdict === 'ready' && m.sha === specSha(s.issue(n)) && !m.ac.length; };
@@ -219,6 +219,7 @@ function selfTest() {
   assert.ok(held.stop.endsWith('https://github.com/o/r/compare/h1...h1 and accept with a tests-ok review on the head. Any other cause: fix the spec review or spec-ok it names. Then gh run rerun 5 --failed -R o/r'), held.stop);
   assert.deepEqual([route('issues', label('spec-ok'), state({ issue: () => okIssue, comments: () => [none] })).sha, route('issues', label('spec-ok'), state({ issue: () => okIssue, comments: () => [none], openPulls: () => [] })).ref], ['h1', undefined], 'a checks-only deliver continues an open draft, else starts from the default branch');
   assert.deepEqual([caps('deliver', 4), caps('deliver', 6), caps('none')], [[160, 40], [320, 80], [0, 1]], 'a feature of more than 4 criteria gets twice the turns and minutes');
+  assert.equal(route('issues', label('spec-review'), state({ issue: () => ({ ...edited, body: ['### Acceptance criteria', ...[1, 2, 3, 4, 5, 6].map((k) => `${k}. item ${k}`)].join('\n') }), comments: () => [] })).size, 6, 'a first spec review takes its size from the owner criteria in the issue');
   console.log(`route self-test: ${cases.length + tells.length + 18} checks passed`);
 }
 
