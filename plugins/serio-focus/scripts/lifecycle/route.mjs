@@ -57,7 +57,7 @@ export function route(name, ev, s) {
       if (!owns(ev.sender, s.own)) return stop(`no ready spec review of the current issue text; ${has ? 'a code owner can accept the reviewed criteria by adding spec-ok' : 'add spec-review first'}`, n);
       const criteria = [...(earlier?.body || '').matchAll(/^\| AC(\d+) \| (.*) \| (unit|e2e) \| `([^`]+)` \|$/gm)].map(([, , text, level, test]) => ({ text: text.replace(/\\\|/g, '|'), level, test }));
       const kept = /^Review checks: (.+)$/m.exec(earlier?.body || '')?.[1];
-      const accept = comment({ verdict: 'ready', criteria, checks: kept ? [{ text: kept }] : [] }, specSha(s.issue(n)), `Accepted by ${ev.sender.login} without a ready review; open questions stay on the earlier review.`, s.issue(n).body);
+      const accept = comment({ verdict: 'ready', criteria, checks: kept ? kept.split('; ').map((k) => /^(?<text>.+) \(like (?<like>.+)\)$/.exec(k)?.groups || { text: k }) : [] }, specSha(s.issue(n)), `Accepted by ${ev.sender.login} without a ready review; open questions stay on the earlier review.`, s.issue(n).body);
       return accept ? tests(n, { bypass: ev.sender.login, accept }) : stop('no reviewed criteria to accept yet: add spec-review first', n);
     }
     if (checksOnly(n) && !owns(ev.sender, s.own)) return stop('a review with review checks only has no test lock, so only a code owner\'s spec-ok starts deliver', n);
