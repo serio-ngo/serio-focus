@@ -10,7 +10,7 @@ const THREADS = 'query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$
 export const MOVED = /^\s*(?:Moved|Copied 1:1) from ([\w.-]+\/[\w.-]+)#(\d+)\.?\s*$/im;
 const TRUSTED = ['OWNER', 'MEMBER', 'COLLABORATOR'];
 
-export function verdict({ pr, reviews, open, comments, spec = true }) {
+export function verdict({ pr, reviews, open, comments, spec = true, checksOnly = false }) {
   if (pr.state !== 'open' || pr.draft) return 'draft or closed';
   if (pr.labels.some((l) => l.name === 'needs-human')) return 'needs-human';
   if (pr.mergeable !== true || pr.mergeable_state !== 'clean') return `merge state ${pr.mergeable_state}: a check is red or running, a conflict or the branch is behind`;
@@ -18,6 +18,8 @@ export function verdict({ pr, reviews, open, comments, spec = true }) {
   if ([...last.values()].includes('CHANGES_REQUESTED')) return 'changes requested';
   if (open) return `${open} unresolved review thread${open > 1 ? 's' : ''}`;
   if (taskOf(pr) && !spec) return 'the task has no ready spec review of its current text';
+  const row = /^\| Checks \| (.+) \|$/m.exec(pr.body || '')?.[1] || '';
+  if (taskOf(pr) && checksOnly && (!/\bholds\b/.test(row) || /\boff\b/.test(row))) return 'the card does not show every review check holds against its reference';
   if (taskOf(pr) && !comments.some((c) => robot(c.user) && c.body?.includes(`<!-- acceptance v1 sha=${pr.head.sha} -->`) && c.body.startsWith('**Acceptance: pass**'))) return 'acceptance is not pass on the head';
   return '';
 }
@@ -42,7 +44,7 @@ export function sweep(repo, io, cross = io, { removeOnly = false, wait = () => {
     if (!Array.isArray(seen) || !Number.isInteger(t.totalCount)) throw new Error('review threads unreadable');
     const open = seen.filter((x) => !x.isResolved).length + Math.max(0, t.totalCount - seen.length);
     const n = taskOf(pr), task = n && io.one(`repos/${repo}/issues/${n}`), mark = n && specMarker(io.all(`repos/${repo}/issues/${n}/comments?per_page=100`), new Set());
-    const why = verdict({ pr: keep ? { ...pr, mergeable: true, mergeable_state: 'clean' } : pr, reviews: io.all(`repos/${repo}/pulls/${number}/reviews?per_page=100`), open, comments: n ? io.all(`repos/${repo}/issues/${number}/comments?per_page=100`) : [], spec: !n || (mark?.verdict === 'ready' && mark.sha === specSha(task)) });
+    const why = verdict({ pr: keep ? { ...pr, mergeable: true, mergeable_state: 'clean' } : pr, reviews: io.all(`repos/${repo}/pulls/${number}/reviews?per_page=100`), open, comments: n ? io.all(`repos/${repo}/issues/${number}/comments?per_page=100`) : [], spec: !n || (mark?.verdict === 'ready' && mark.sha === specSha(task)), checksOnly: !!n && mark?.ac.length === 0 });
     log.push(`${repo}#${number}: ${why || (keep ? 'labels kept' : 'ready')} ${keep && !why ? '' : label(io, repo, number, pr.labels, !why)}`.trim());
     const trusted = taskOf(pr) || TRUSTED.includes(pr.author_association);
     for (const k of refs(repo, pr.body).filter((k) => trusted || k.startsWith(`${repo.toLowerCase()}#`))) ready.set(k, ready.get(k) === true || (keep && !why ? (ready.get(k) === false ? false : 'keep') : !why));
@@ -93,6 +95,9 @@ function selfTest() {
     ['acceptance pass on an older head', { pr: pr({ head: task }), comments: [accepted('h0')] }, /acceptance/],
     ['acceptance fail on the head', { pr: pr({ head: task }), comments: [accepted('h1', 'fail')] }, /acceptance/],
     ['acceptance pass on the head', { pr: pr({ head: task }), comments: [accepted('h1')] }, ''],
+    ['a checks-only task whose card shows every check holds', { pr: pr({ head: task, body: '| Checks | copy holds; colour holds |' }), comments: [accepted('h1')], checksOnly: true }, ''],
+    ['a checks-only task whose card shows a check off', { pr: pr({ head: task, body: '| Checks | copy holds; colour off |' }), comments: [accepted('h1')], checksOnly: true }, /every review check holds/],
+    ['a checks-only task with no Checks row', { pr: pr({ head: task }), comments: [accepted('h1')], checksOnly: true }, /every review check holds/],
     ['acceptance pass on the head after the spec changed', { pr: pr({ head: task }), comments: [accepted('h1')], spec: false }, /no ready spec review of its current text/],
     ['acceptance forged by a person', { pr: pr({ head: task }), comments: [{ ...accepted('h1'), user: ada }] }, /acceptance/],
   ];
