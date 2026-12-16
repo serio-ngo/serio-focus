@@ -16,7 +16,7 @@ export function build({ stage, issue, pr, turns, model }) {
   const prompts = {
     'spec-review': `/serio-focus:spec-review ${issue}`,
     'write-tests': `/serio-focus:write-tests ${issue}`,
-    deliver: `/serio-focus:deliver task issue #${issue} on pull request #${pr}`,
+    deliver: pr ? `/serio-focus:deliver task issue #${issue} on pull request #${pr}` : `/serio-focus:deliver task issue #${issue} on a new branch`,
     'pr-loop': `/serio-focus:pr-loop ${pr}`,
   };
   if (!Object.hasOwn(prompts, stage)) throw new Error(`unknown stage: ${stage}`);
@@ -36,7 +36,7 @@ function selfTest() {
   assert.ok(sr.args.includes('--allowedTools "Read,Glob,Grep"') && sr.args.includes('--tools "Read,Glob,Grep"'));
   const json = /--json-schema '(.*)'$/.exec(sr.args)[1];
   assert.deepEqual(JSON.parse(json), JSON.parse(readFileSync(new URL('../lib/spec-review.schema.json', import.meta.url), 'utf8')));
-  assert.equal(run('deliver').prompt, '/serio-focus:deliver task issue #7 on pull request #9');
+  assert.equal(run('deliver').prompt, '/serio-focus:deliver task issue #7 on pull request #9'); assert.equal(build({ ...base, pr: '', stage: 'deliver' }).prompt, '/serio-focus:deliver task issue #7 on a new branch', 'a checks-only task starts deliver without a pull request');
   assert.equal(run('pr-loop').prompt, '/serio-focus:pr-loop 9');
   assert.throws(() => run('nope'), /unknown stage/);
   const dir = mkdtempSync(join(tmpdir(), 'args-')), out = join(dir, 'out'), env = join(dir, 'env');
@@ -46,7 +46,7 @@ function selfTest() {
   assert.equal(readFileSync(env, 'utf8'), `CLAUDE_ENV_FILE=${dir}/serio-shell.sh\n`, 'main points CLAUDE_ENV_FILE at the shell file');
   assert.equal(readFileSync(`${dir}/serio-shell.sh`, 'utf8'), 'unset CLAUDECODE\n', 'the shell file unsets the agent marker');
   rmSync(dir, { recursive: true, force: true });
-  console.log('args self-test: 10 checks passed');
+  console.log('args self-test: 11 checks passed');
 }
 
 function main() {

@@ -113,15 +113,17 @@ function selfTest() {
   rmSync(repo, { recursive: true, force: true });
   assert.deepEqual(limits([{ filename: 'tests/a.test.ts', additions: 16, deletions: 69 }], spec('', '')), [], 'a trimmed test file adds no test lines');
   assert.deepEqual(limits([{ filename: 'tests/a.test.ts', additions: 41, deletions: 0 }], spec('| AC1 | t | unit | `x` |', '1')), ['More than 40 added test lines per criterion: 41 for 1'], 'new test lines count against the criteria');
+  const e2e = spec(['| AC1 | t | e2e | `x` |', '| AC2 | t | e2e | `y` |', '| AC3 | t | e2e | `z` |'].join('\n'), '1,2,3'), grow = (additions) => limits([{ filename: 'e2e/a.spec.ts', additions, deletions: 0 }], e2e);
+  assert.deepEqual([grow(172), grow(241)], [[], ['More than 40 added test lines per criterion and 80 per e2e criterion: 241 for 3']], 'an e2e criterion may add 80 test lines');
   assert.deepEqual(limits([{ filename: 'tests/a.test.ts', additions: 2, deletions: 3 }], ''), [], 'an edited test outside the lifecycle that grows no file adds no test lines');
   assert.ok(limits([{ filename: 'tests/a.test.ts', additions: 1, deletions: 0, patch: "-it('x', () => {\n+it('x', () => {\n+it('x', () => {" }], spec('| AC1 | t | unit | `y` |', '1')).includes('Test cases no criterion names: `x`'), 'a removed test name cancels one added name only');
-  console.log(`acceptance self-test: ${list.length + 21} checks passed`);
+  console.log(`acceptance self-test: ${list.length + 22} checks passed`);
 }
 
 const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(dir, e.name)) : e.name.endsWith('.xml') ? [path.join(dir, e.name)] : []);
 
 const limits = (files, review) => {
-  const k = specOf(review)?.ac.length || 0, named = [...mapping(review).values()];
+  const k = specOf(review)?.ac.length || 0, named = [...mapping(review).values()], e2e = visual(review).filter(({ n }) => specOf(review)?.ac.includes(n)).length;
   const tests = files.filter((f) => LOCKED.test(f.filename) && !CONFIG.test(f.filename) && !/^\.(claude|agents)\//.test(f.filename));
   const seen = tests.flatMap((f) => String(f.patch || '').split('\n').flatMap((l) => { const m = /^([+-])\s*(?:(?:it|test)\(\s*(['"`])(.*?)\2|(?:async\s+)?def\s+(test_\w+))/.exec(l); return m ? [[m[1], m[3] ?? m[4]]] : []; }));
   const gone = seen.filter(([s]) => s === '-').map(([, c]) => c);
@@ -132,7 +134,7 @@ const limits = (files, review) => {
     ...found.length && !files.some((f) => production(f.filename)) ? ['Tests only: the pull request adds test cases and changes no production file'] : [],
     ...lost.length ? [`Test cases no criterion names: ${lost.map((c) => `\`${cell(c)}\``).join(', ')}`] : [],
     ...found.length > k ? [`More test cases than criteria: ${found.length} for ${k}`] : [],
-    ...added > 40 * k ? [`More than 40 added test lines per criterion: ${added} for ${k}`] : [],
+    ...added > 40 * (k + e2e) ? [`More than 40 added test lines per criterion${e2e ? ' and 80 per e2e criterion' : ''}: ${added} for ${k}`] : [],
   ];
 };
 

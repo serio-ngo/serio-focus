@@ -1,0 +1,60 @@
+name: lifecycle ready
+
+on:
+  workflow_call:
+    inputs:
+      runner:
+        description: Runner label; a private repository passes serio-runner
+        type: string
+        default: ubuntu-latest
+      focus_ref:
+        description: serio-focus ref that holds the trusted scripts
+        type: string
+        default: main
+      all:
+        description: Sweep every repository the agent App reaches instead of this one
+        type: boolean
+        default: false
+      skip:
+        description: Comma-separated repository names an all-repository sweep leaves out
+        type: string
+        default: ""
+      remove_only:
+        description: For an event whose own run keeps a check running - a pull request not yet clean only loses labels
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  ready:
+    name: ready
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: serio-ngo/serio-focus
+          ref: ${{ inputs.focus_ref }}
+          persist-credentials: false
+      - id: app
+        continue-on-error: true
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
+        with:
+          app-id: ${{ secrets.AGENT_APP_ID }}
+          private-key: ${{ secrets.AGENT_APP_KEY }}
+          owner: ${{ github.repository_owner }}
+          permission-issues: write
+          permission-pull-requests: read
+      - name: Label what is ready to merge and close moved originals
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CROSS_TOKEN: ${{ steps.app.outputs.token }}
+          ALL: ${{ inputs.all }}
+          SKIP: ${{ inputs.skip }}
+          REMOVE_ONLY: ${{ inputs.remove_only }}
+        run: node plugins/serio-focus/scripts/lifecycle/ready.mjs --skip "$SKIP"
