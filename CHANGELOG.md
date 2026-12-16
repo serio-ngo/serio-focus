@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- An all-repository `ready.mjs` sweep without `CROSS_TOKEN` now fails with the missing `AGENT_APP_ID` and `AGENT_APP_KEY` secrets named, instead of sweeping only its own repository and passing (ops schedule, 16 December 2026).
 - A spec review criterion is the assertion its test makes, `Given …, When …, Then <observable> <exact value>`: the schema holds the pattern and publish refuses a Then with works, properly, correctly, as expected, should or etc. (owner, 14 December 2026).
 - A task is one whole feature of up to 8 criteria; a run of more than 4 criteria gets twice the turns and minutes, and deliver always plans a feature into parallel tasks (owner, 14 December 2026).
 - A review check names `like`, the `file:line` or exact owner text its change is compared with; a task of review checks only gets no tests run: a code owner's `spec-ok` starts `deliver`, which opens a ready pull request, the lock passes without `tests-ok` and acceptance fails any added test case (owner, 14 December 2026).

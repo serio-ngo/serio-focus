@@ -157,6 +157,7 @@ function main() {
   const own = { one, all, send }, cross = via(process.env.CROSS_TOKEN) || own, skip = flag('--skip').split(',').filter(Boolean), here = repoOf();
   const opts = { removeOnly: process.env.REMOVE_ONLY === 'true', wait: () => execFileSync('sleep', ['5']) };
   try {
+    if (process.env.ALL === 'true' && !process.env.CROSS_TOKEN) throw new Error('an all-repository sweep needs CROSS_TOKEN: the caller has no AGENT_APP_ID and AGENT_APP_KEY secrets');
     const repos = process.env.ALL === 'true' ? cross.all('installation/repositories?per_page=100').flatMap((p) => p.repositories || p).filter((r) => !r.archived && !skip.includes(r.name)).map((r) => r.full_name) : [here];
     for (const repo of repos) try { const log = sweep(repo, repo === here ? own : cross, cross, opts); console.log(log.join('\n')); if (log.some((l) => /not swept|not reached|not closed/.test(l))) process.exitCode = 1; } catch (e) { console.log(`${repo}: not swept: ${String(e.message).split('\n')[0].slice(0, 160)}`); process.exitCode = 1; }
   } catch (e) { console.log(`not swept: ${String(e.message).split('\n')[0].slice(0, 160)}`); process.exitCode = 1; }
