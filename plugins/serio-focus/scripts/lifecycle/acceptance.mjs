@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,7 +41,7 @@ export function report({ review = '', tests, sha, lock = '', link = '', files = 
   const kept = without ? ac.filter((n) => outcome(without, map.get(n)) === 'passed') : [];
   const notes = [...fails, ...kept.length ? [`Passes without the change: ${kept.map((n) => `AC${n}`).join(', ')}`] : [], ...routes(repeats)];
   const ok = (ac.length > 0 || spec?.verdict === 'ready') && rows.every((r) => r.result === 'passed') && !notes.length;
-  const shots = visual(review).filter(({ n }) => ac.includes(n)).map(({ n, test }) => proof[test] ? `[AC${n}](${proof[test]})` : `AC${n}: no image`);
+  const shots = visual(review).filter(({ n, test }) => ac.includes(n) && proof[test]).map(({ n, test }) => `<img src="${proof[test]}" alt="AC${n}" width="240">`);
   const body = [
     `**Acceptance: ${ok ? 'pass' : 'fail'}** for \`${sha.slice(0, 7)}\`${lock ? ` · test lock: ${cell(lock)}` : ''}`, '',
     ...(rows.length ? ['| Criterion | Test | Result |', '|---|---|---|'] : ['No criteria: the review names review checks only.']),
@@ -117,7 +117,13 @@ function selfTest() {
   assert.deepEqual([grow(172), grow(241)], [[], ['More than 40 added test lines per criterion and 80 per e2e criterion: 241 for 3']], 'an e2e criterion may add 80 test lines');
   assert.deepEqual(limits([{ filename: 'tests/a.test.ts', additions: 2, deletions: 3 }], ''), [], 'an edited test outside the lifecycle that grows no file adds no test lines');
   assert.ok(limits([{ filename: 'tests/a.test.ts', additions: 1, deletions: 0, patch: "-it('x', () => {\n+it('x', () => {\n+it('x', () => {" }], spec('| AC1 | t | unit | `y` |', '1')).includes('Test cases no criterion names: `x`'), 'a removed test name cancels one added name only');
-  console.log(`acceptance self-test: ${list.length + 22} checks passed`);
+  const pics = mkdtempSync(path.join(tmpdir(), 'proof-')), put = [];
+  writeFileSync(path.join(pics, '1.png'), 'png');
+  assert.deepEqual(host({ dir: pics, repo: 'o/r', run: '1-1' }, { send: (m, p, b) => put.push([m, p, b.content]) }), ['https://github.com/serio-ngo/lifecycle-runs/blob/main/proof/o/r/1-1/1.png?raw=true', '', '', ''], 'each picked screenshot is committed to the archive and embedded from there');
+  assert.deepEqual(put, [['PUT', 'repos/serio-ngo/lifecycle-runs/contents/proof/o/r/1-1/1.png', 'cG5n']]);
+  let left = 1; const busy = { send: () => { if (left--) throw new Error('HTTP 409: is at a but expected b'); } };
+  assert.deepEqual([host({ dir: pics, repo: 'o/r', run: '1-1' }, busy)[0], host({ dir: pics, repo: 'o/r', run: '1-1' }, { send: () => { throw new Error('HTTP 500'); } })[0]], [put.length && 'https://github.com/serio-ngo/lifecycle-runs/blob/main/proof/o/r/1-1/1.png?raw=true', ''], 'a conflicting archive write retries; another failure leaves that screenshot out without dropping the rest');
+  console.log(`acceptance self-test: ${list.length + 25} checks passed`);
 }
 
 const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(dir, e.name)) : e.name.endsWith('.xml') ? [path.join(dir, e.name)] : []);
@@ -216,12 +222,25 @@ export function pick({ review, from, to }) {
   });
 }
 
+export const host = ({ dir, repo, run, to = 'serio-ngo/lifecycle-runs' }, io = { send }) => [1, 2, 3, 4].map((i) => {
+  const shot = path.join(dir, `${i}.png`), at = `proof/${repo}/${run}/${i}.png`;
+  if (!existsSync(shot)) return '';
+  for (let k = 1; ; k++) try { io.send('PUT', `repos/${to}/contents/${at}`, { message: `Proof ${repo} ${run} ${i}`, content: readFileSync(shot).toString('base64') }); break; } catch (e) {
+    if (k === 4 || !/HTTP 409/.test(e.message)) return '';
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, k * 1000);
+  }
+  return `https://github.com/${to}/blob/main/${at}?raw=true`;
+});
+
 function main() {
   if (process.argv.includes('--revert')) return revertRuns();
   const urls = [1, 2, 3, 4].map((i) => process.env[`PROOF_${i}`] || '');
   if (process.argv.includes('--proof')) {
     const [number, from, to] = process.argv.slice(3), repo = repoOf(), pr = one(`repos/${repo}/pulls/${number}`), n = taskOf(pr);
-    return n && pick({ review: specComment(all(`repos/${repo}/issues/${n}/comments?per_page=100`), ownersOf(repo, raw))?.body, from, to });
+    if (!n || !process.env.PROOF_TOKEN) return;
+    pick({ review: specComment(all(`repos/${repo}/issues/${n}/comments?per_page=100`), ownersOf(repo, raw))?.body, from, to });
+    process.env.GH_TOKEN = process.env.PROOF_TOKEN;
+    return host({ dir: to, repo, run: `${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT}` }).forEach((url, i) => url && appendFileSync(process.env.GITHUB_ENV, `PROOF_${i + 1}=${url}\n`));
   }
   const [number, dir] = process.argv.slice(2), repo = flag('--repo') || repoOf(), file = flag('--record');
   if (file) {
