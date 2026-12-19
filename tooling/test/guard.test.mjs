@@ -894,10 +894,6 @@ it('the acceptance report links each e2e criterion to its screenshot or names it
   assert.ok(one.body.split('\n').includes(`Visual proof: ${img(2)}`), one.body);
   assert.ok(two.body.split('\n').includes(`Visual proof: ${img(1)}, AC3: no image`), two.body);
   assert.equal(two.ok, run(['e2e', 'unit', 'e2e']).ok);
-  const { host } = await import(new URL('acceptance.mjs', lifecycle)), dir = mkdtempSync(path.join(tmpdir(), 'proof-')), put = [];
-  writeFileSync(path.join(dir, '1.png'), 'png');
-  assert.deepEqual(host({ dir, repo: 'o/r', run: '1-1' }, { send: (m, p, b) => put.push([m, p, b.content]) }), [url, '', '', ''], 'each picked screenshot is committed to the archive and embedded from there');
-  assert.deepEqual(put, [['PUT', 'repos/serio-ngo/lifecycle-runs/contents/proof/o/r/1-1/1.png', 'cG5n']]);
 });
 it('acceptance fails a criterion whose test passes with every production change of the pull request reverted', async () => {
   const { accept } = await import(new URL('../../plugins/serio-focus/scripts/lifecycle/acceptance.mjs', import.meta.url));

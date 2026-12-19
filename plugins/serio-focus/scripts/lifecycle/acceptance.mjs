@@ -117,7 +117,11 @@ function selfTest() {
   assert.deepEqual([grow(172), grow(241)], [[], ['More than 40 added test lines per criterion and 80 per e2e criterion: 241 for 3']], 'an e2e criterion may add 80 test lines');
   assert.deepEqual(limits([{ filename: 'tests/a.test.ts', additions: 2, deletions: 3 }], ''), [], 'an edited test outside the lifecycle that grows no file adds no test lines');
   assert.ok(limits([{ filename: 'tests/a.test.ts', additions: 1, deletions: 0, patch: "-it('x', () => {\n+it('x', () => {\n+it('x', () => {" }], spec('| AC1 | t | unit | `y` |', '1')).includes('Test cases no criterion names: `x`'), 'a removed test name cancels one added name only');
-  console.log(`acceptance self-test: ${list.length + 22} checks passed`);
+  const pics = mkdtempSync(path.join(tmpdir(), 'proof-')), put = [];
+  writeFileSync(path.join(pics, '1.png'), 'png');
+  assert.deepEqual(host({ dir: pics, repo: 'o/r', run: '1-1' }, { send: (m, p, b) => put.push([m, p, b.content]) }), ['https://github.com/serio-ngo/lifecycle-runs/blob/main/proof/o/r/1-1/1.png?raw=true', '', '', ''], 'each picked screenshot is committed to the archive and embedded from there');
+  assert.deepEqual(put, [['PUT', 'repos/serio-ngo/lifecycle-runs/contents/proof/o/r/1-1/1.png', 'cG5n']]);
+  console.log(`acceptance self-test: ${list.length + 24} checks passed`);
 }
 
 const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(dir, e.name)) : e.name.endsWith('.xml') ? [path.join(dir, e.name)] : []);
