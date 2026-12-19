@@ -53,7 +53,7 @@ function selfTest() {
   } finally { rmSync(box, { recursive: true, force: true }); }
   const calls = [], io = (draft) => ({ all: () => [{ number: 9, draft, node_id: 'n' }], one: () => ({ title: 't', default_branch: 'main' }), send: (m, p) => { calls.push(p); return {}; }, push: () => { calls.push('push'); return 'h'; } });
   publish({ repo: 'o/r', ref: 'agent/7-sum', issue: 7, stage: 'deliver', body: 'b' }, io(true));
-  assert.deepEqual(calls, ['graphql', 'push', 'repos/o/r/pulls/9'], 'deliver readies the draft before the push, so the gate of the push runs on a ready pull request');
+  assert.deepEqual(calls, ['graphql', 'push', 'repos/o/r/pulls/9', 'repos/o/r/issues/9/comments'], 'deliver readies the draft before the push, so the gate of the push runs on a ready pull request, then asks Codex for the final review');
   calls.length = 0; publish({ repo: 'o/r', ref: 'agent/7-sum', issue: 7, stage: 'write-tests', body: 'b' }, io(true));
   assert.deepEqual(calls, ['push', 'repos/o/r/pulls/9'], 'other stages leave the draft');
   calls.length = 0;
@@ -76,6 +76,8 @@ function selfTest() {
   console.log('push self-test: 25 checks passed');
 }
 
+const FINAL = '@codex review';
+
 export function publishCard({ repo, out, issue, ref, stage }, io = { one, all, send, raw }) {
   const card = join(out, 'pr.md');
   if (stage !== 'deliver' || !existsSync(card)) return;
@@ -83,7 +85,9 @@ export function publishCard({ repo, out, issue, ref, stage }, io = { one, all, s
   if (!pr) return;
   const task = io.one(`repos/${repo}/issues/${issue}`);
   io.send('PATCH', `repos/${repo}/pulls/${pr.number}`, { title: task.title, body: closes(readFileSync(card, 'utf8').slice(0, 60000), task.body) });
-  if (pr.draft) io.send('POST', 'graphql', { query: 'mutation($id:ID!){markPullRequestReadyForReview(input:{pullRequestId:$id}){clientMutationId}}', variables: { id: pr.node_id } });
+  if (!pr.draft) return;
+  io.send('POST', 'graphql', { query: 'mutation($id:ID!){markPullRequestReadyForReview(input:{pullRequestId:$id}){clientMutationId}}', variables: { id: pr.node_id } });
+  io.send('POST', `repos/${repo}/issues/${pr.number}/comments`, { body: FINAL });
 }
 
 export function publish({ repo, ref, issue, stage, body }, io) {
@@ -96,9 +100,11 @@ export function publish({ repo, ref, issue, stage, body }, io) {
     throw e;
   }
   const { title, body: task } = io.one(`repos/${repo}/issues/${issue}`);
+  const fresh = !pr;
   if (!pr) pr = io.send('POST', `repos/${repo}/pulls`, { title, head: ref, base: io.one(`repos/${repo}`).default_branch, body: closes(body || `Fixes #${issue}`, task), draft: stage !== 'deliver' });
   else if (body) io.send('PATCH', `repos/${repo}/pulls/${pr.number}`, { title, body: closes(body, task) });
   else if (closes(pr.body || '', task) !== (pr.body || '')) io.send('PATCH', `repos/${repo}/pulls/${pr.number}`, { body: closes(pr.body || '', task) });
+  if (ready || (fresh && stage === 'deliver')) io.send('POST', `repos/${repo}/issues/${pr.number}/comments`, { body: FINAL });
   return { head, pr };
 }
 
