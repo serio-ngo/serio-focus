@@ -121,7 +121,9 @@ function selfTest() {
   writeFileSync(path.join(pics, '1.png'), 'png');
   assert.deepEqual(host({ dir: pics, repo: 'o/r', run: '1-1' }, { send: (m, p, b) => put.push([m, p, b.content]) }), ['https://github.com/serio-ngo/lifecycle-runs/blob/main/proof/o/r/1-1/1.png?raw=true', '', '', ''], 'each picked screenshot is committed to the archive and embedded from there');
   assert.deepEqual(put, [['PUT', 'repos/serio-ngo/lifecycle-runs/contents/proof/o/r/1-1/1.png', 'cG5n']]);
-  console.log(`acceptance self-test: ${list.length + 24} checks passed`);
+  let left = 1; const busy = { send: () => { if (left--) throw new Error('HTTP 409: is at a but expected b'); } };
+  assert.deepEqual([host({ dir: pics, repo: 'o/r', run: '1-1' }, busy)[0], host({ dir: pics, repo: 'o/r', run: '1-1' }, { send: () => { throw new Error('HTTP 500'); } })[0]], [put.length && 'https://github.com/serio-ngo/lifecycle-runs/blob/main/proof/o/r/1-1/1.png?raw=true', ''], 'a conflicting archive write retries; another failure leaves that screenshot out without dropping the rest');
+  console.log(`acceptance self-test: ${list.length + 25} checks passed`);
 }
 
 const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(dir, e.name)) : e.name.endsWith('.xml') ? [path.join(dir, e.name)] : []);
@@ -223,7 +225,10 @@ export function pick({ review, from, to }) {
 export const host = ({ dir, repo, run, to = 'serio-ngo/lifecycle-runs' }, io = { send }) => [1, 2, 3, 4].map((i) => {
   const shot = path.join(dir, `${i}.png`), at = `proof/${repo}/${run}/${i}.png`;
   if (!existsSync(shot)) return '';
-  io.send('PUT', `repos/${to}/contents/${at}`, { message: `Proof ${repo} ${run} ${i}`, content: readFileSync(shot).toString('base64') });
+  for (let k = 1; ; k++) try { io.send('PUT', `repos/${to}/contents/${at}`, { message: `Proof ${repo} ${run} ${i}`, content: readFileSync(shot).toString('base64') }); break; } catch (e) {
+    if (k === 4 || !/HTTP 409/.test(e.message)) return '';
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, k * 1000);
+  }
   return `https://github.com/${to}/blob/main/${at}?raw=true`;
 });
 
