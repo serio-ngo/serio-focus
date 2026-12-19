@@ -880,7 +880,7 @@ it('acceptance tells a module that failed to load apart from a failed assertion 
   assert.match(got.body, /Acceptance: fail/);
   for (const [n, name, result] of [[1, 'case 1', 'load error'], [2, 'case 2', 'load error'], [3, 'case 3', 'load error'], [4, 'case 4', 'failed']]) assert.ok(got.body.split('\n').includes(`| AC${n} | ${name} | ${result} |`), got.body);
 });
-it('the acceptance report shows each e2e criterion\'s screenshot inline or names it without one', async () => {
+it('the acceptance report links each e2e criterion to its screenshot or names it without one', async () => {
   const lifecycle = new URL('../../plugins/serio-focus/scripts/lifecycle/', import.meta.url);
   const { cases, report } = await import(new URL('acceptance.mjs', lifecycle));
   const { comment } = await import(new URL('publish.mjs', lifecycle));
