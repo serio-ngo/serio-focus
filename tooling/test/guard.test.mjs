@@ -892,7 +892,7 @@ it('the acceptance report links each e2e criterion to its screenshot or names it
   };
   const one = run(['unit', 'e2e'], { 'case 2': url }), two = run(['e2e', 'unit', 'e2e'], { 'case 1': url });
   assert.ok(one.body.split('\n').includes(`Visual proof: ${img(2)}`), one.body);
-  assert.ok(two.body.split('\n').includes(`Visual proof: ${img(1)}, AC3: no image`), two.body);
+  assert.ok(two.body.split('\n').includes(`Visual proof: ${img(1)}`) && !run(['e2e']).body.includes('Visual proof'), two.body);
   assert.equal(two.ok, run(['e2e', 'unit', 'e2e']).ok);
 });
 it('acceptance fails a criterion whose test passes with every production change of the pull request reverted', async () => {

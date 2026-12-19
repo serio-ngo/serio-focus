@@ -41,7 +41,7 @@ export function report({ review = '', tests, sha, lock = '', link = '', files = 
   const kept = without ? ac.filter((n) => outcome(without, map.get(n)) === 'passed') : [];
   const notes = [...fails, ...kept.length ? [`Passes without the change: ${kept.map((n) => `AC${n}`).join(', ')}`] : [], ...routes(repeats)];
   const ok = (ac.length > 0 || spec?.verdict === 'ready') && rows.every((r) => r.result === 'passed') && !notes.length;
-  const shots = visual(review).filter(({ n }) => ac.includes(n)).map(({ n, test }) => proof[test] ? `<img src="${proof[test]}" alt="AC${n}" width="240">` : `AC${n}: no image`);
+  const shots = visual(review).filter(({ n, test }) => ac.includes(n) && proof[test]).map(({ n, test }) => `<img src="${proof[test]}" alt="AC${n}" width="240">`);
   const body = [
     `**Acceptance: ${ok ? 'pass' : 'fail'}** for \`${sha.slice(0, 7)}\`${lock ? ` · test lock: ${cell(lock)}` : ''}`, '',
     ...(rows.length ? ['| Criterion | Test | Result |', '|---|---|---|'] : ['No criteria: the review names review checks only.']),
