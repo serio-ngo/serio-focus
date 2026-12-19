@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- The acceptance report shows each e2e criterion's screenshot inline: the gate commits the picked screenshots to `serio-ngo/lifecycle-runs` under `proof/` and embeds them, instead of linking an Actions artifact a comment cannot show (meme-protocol PR 63, owner, 19 December 2026).
 - An all-repository `ready.mjs` sweep without `CROSS_TOKEN` now fails with the missing `AGENT_APP_ID` and `AGENT_APP_KEY` secrets named, instead of sweeping only its own repository and passing (ops schedule, 16 December 2026).
 - A spec review criterion is the assertion its test makes, `Given …, When …, Then <observable> <exact value>`: the schema holds the pattern and publish refuses a Then with works, properly, correctly, as expected, should or etc. (owner, 14 December 2026).
 - A task is one whole feature of up to 8 criteria; a run of more than 4 criteria gets twice the turns and minutes, and deliver always plans a feature into parallel tasks (owner, 14 December 2026).

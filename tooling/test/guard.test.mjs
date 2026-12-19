@@ -799,8 +799,8 @@ it("the gate archive writes only the gate record under the run's path in the arc
   assert.deepEqual(Object.keys(got).sort(), KEYS);
   assert.deepEqual([got.gate, got.eval, ups.length], [rec, null, 0]);
   const flow = readFileSync(path.join(REPO, '.github', 'workflows', 'lifecycle-gate.yml'), 'utf8'), steps = flow.split(/^  (?=[a-z]+:\n)/m).find((part) => part.startsWith('control:')).split('\n').map((line) => line.trim()).join('\n').split(/\n(?=- )/).slice(1), after = steps.findIndex((s) => s.includes('acceptance.mjs') && s.includes('--post'));
-  const make = steps.findIndex((s, i) => i > after && s.includes('actions/create-github-app-token@'));
-  assert.ok(make > after, steps.join('\n'));
+  const make = steps.findIndex((s) => s.includes('actions/create-github-app-token@'));
+  assert.ok(make >= 0 && after >= 0, steps.join('\n'));
   assert.match(steps[make], /^(?:- )?if:.*always\(\)/m);
   assert.match(steps[make], /^(?:- )?continue-on-error: true$/m);
   assert.match(steps[make], /owner: serio-ngo\b/);
@@ -880,20 +880,24 @@ it('acceptance tells a module that failed to load apart from a failed assertion 
   assert.match(got.body, /Acceptance: fail/);
   for (const [n, name, result] of [[1, 'case 1', 'load error'], [2, 'case 2', 'load error'], [3, 'case 3', 'load error'], [4, 'case 4', 'failed']]) assert.ok(got.body.split('\n').includes(`| AC${n} | ${name} | ${result} |`), got.body);
 });
-it('the acceptance report links each e2e criterion to its screenshot or names it without one', async () => {
+it('the acceptance report shows each e2e criterion\'s screenshot inline or names it without one', async () => {
   const lifecycle = new URL('../../plugins/serio-focus/scripts/lifecycle/', import.meta.url);
   const { cases, report } = await import(new URL('acceptance.mjs', lifecycle));
   const { comment } = await import(new URL('publish.mjs', lifecycle));
-  const url = 'https://github.com/o/r/actions/runs/1/artifacts/7';
+  const url = 'https://github.com/serio-ngo/lifecycle-runs/blob/main/proof/o/r/1-1/1.png?raw=true', img = (n) => `<img src="${url}" alt="AC${n}" width="240">`;
   const run = (levels, proof) => {
     const criteria = levels.map((level, i) => ({ id: i + 1, text: `Given ${i + 1}, When Add, Then 5`, level, test: `case ${i + 1}` }));
     const tests = cases(`<testsuites><testsuite>${criteria.map((c) => `<testcase name="${c.test}"/>`).join('')}</testsuite></testsuites>`);
     return report({ review: comment({ verdict: 'ready', criteria, questions: [] }, 'abcdef123456'), tests, sha: 'abcdef123456', proof });
   };
   const one = run(['unit', 'e2e'], { 'case 2': url }), two = run(['e2e', 'unit', 'e2e'], { 'case 1': url });
-  assert.ok(one.body.split('\n').includes(`Visual proof: [AC2](${url})`), one.body);
-  assert.ok(two.body.split('\n').includes(`Visual proof: [AC1](${url}), AC3: no image`), two.body);
+  assert.ok(one.body.split('\n').includes(`Visual proof: ${img(2)}`), one.body);
+  assert.ok(two.body.split('\n').includes(`Visual proof: ${img(1)}, AC3: no image`), two.body);
   assert.equal(two.ok, run(['e2e', 'unit', 'e2e']).ok);
+  const { host } = await import(new URL('acceptance.mjs', lifecycle)), dir = mkdtempSync(path.join(tmpdir(), 'proof-')), put = [];
+  writeFileSync(path.join(dir, '1.png'), 'png');
+  assert.deepEqual(host({ dir, repo: 'o/r', run: '1-1' }, { send: (m, p, b) => put.push([m, p, b.content]) }), [url, '', '', ''], 'each picked screenshot is committed to the archive and embedded from there');
+  assert.deepEqual(put, [['PUT', 'repos/serio-ngo/lifecycle-runs/contents/proof/o/r/1-1/1.png', 'cG5n']]);
 });
 it('acceptance fails a criterion whose test passes with every production change of the pull request reverted', async () => {
   const { accept } = await import(new URL('../../plugins/serio-focus/scripts/lifecycle/acceptance.mjs', import.meta.url));

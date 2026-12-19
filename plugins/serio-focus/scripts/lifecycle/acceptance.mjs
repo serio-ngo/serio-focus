@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,7 +41,7 @@ export function report({ review = '', tests, sha, lock = '', link = '', files = 
   const kept = without ? ac.filter((n) => outcome(without, map.get(n)) === 'passed') : [];
   const notes = [...fails, ...kept.length ? [`Passes without the change: ${kept.map((n) => `AC${n}`).join(', ')}`] : [], ...routes(repeats)];
   const ok = (ac.length > 0 || spec?.verdict === 'ready') && rows.every((r) => r.result === 'passed') && !notes.length;
-  const shots = visual(review).filter(({ n }) => ac.includes(n)).map(({ n, test }) => proof[test] ? `[AC${n}](${proof[test]})` : `AC${n}: no image`);
+  const shots = visual(review).filter(({ n }) => ac.includes(n)).map(({ n, test }) => proof[test] ? `<img src="${proof[test]}" alt="AC${n}" width="240">` : `AC${n}: no image`);
   const body = [
     `**Acceptance: ${ok ? 'pass' : 'fail'}** for \`${sha.slice(0, 7)}\`${lock ? ` · test lock: ${cell(lock)}` : ''}`, '',
     ...(rows.length ? ['| Criterion | Test | Result |', '|---|---|---|'] : ['No criteria: the review names review checks only.']),
@@ -216,12 +216,22 @@ export function pick({ review, from, to }) {
   });
 }
 
+export const host = ({ dir, repo, run, to = 'serio-ngo/lifecycle-runs' }, io = { send }) => [1, 2, 3, 4].map((i) => {
+  const shot = path.join(dir, `${i}.png`), at = `proof/${repo}/${run}/${i}.png`;
+  if (!existsSync(shot)) return '';
+  io.send('PUT', `repos/${to}/contents/${at}`, { message: `Proof ${repo} ${run} ${i}`, content: readFileSync(shot).toString('base64') });
+  return `https://github.com/${to}/blob/main/${at}?raw=true`;
+});
+
 function main() {
   if (process.argv.includes('--revert')) return revertRuns();
   const urls = [1, 2, 3, 4].map((i) => process.env[`PROOF_${i}`] || '');
   if (process.argv.includes('--proof')) {
     const [number, from, to] = process.argv.slice(3), repo = repoOf(), pr = one(`repos/${repo}/pulls/${number}`), n = taskOf(pr);
-    return n && pick({ review: specComment(all(`repos/${repo}/issues/${n}/comments?per_page=100`), ownersOf(repo, raw))?.body, from, to });
+    if (!n || !process.env.PROOF_TOKEN) return;
+    pick({ review: specComment(all(`repos/${repo}/issues/${n}/comments?per_page=100`), ownersOf(repo, raw))?.body, from, to });
+    process.env.GH_TOKEN = process.env.PROOF_TOKEN;
+    return host({ dir: to, repo, run: `${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT}` }).forEach((url, i) => url && appendFileSync(process.env.GITHUB_ENV, `PROOF_${i + 1}=${url}\n`));
   }
   const [number, dir] = process.argv.slice(2), repo = flag('--repo') || repoOf(), file = flag('--record');
   if (file) {

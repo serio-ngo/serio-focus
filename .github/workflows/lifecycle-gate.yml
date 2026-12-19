@@ -161,41 +161,20 @@ jobs:
         with:
           name: proof
           path: ${{ runner.temp }}/proof
-      - name: Pick screenshots
+      - id: archive-token
+        if: always()
         continue-on-error: true
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
+        with:
+          app-id: ${{ secrets.AGENT_APP_ID }}
+          private-key: ${{ secrets.AGENT_APP_KEY }}
+          owner: serio-ngo
+          repositories: lifecycle-runs
+      - name: Pick and host screenshots
+        continue-on-error: true
+        env:
+          PROOF_TOKEN: ${{ steps.archive-token.outputs.token }}
         run: node plugins/serio-focus/scripts/lifecycle/acceptance.mjs --proof "$PR" "$RUNNER_TEMP/proof" "$RUNNER_TEMP/picked"
-      - id: proof1
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        continue-on-error: true
-        with:
-          path: ${{ runner.temp }}/picked/1.png
-          archive: false
-          if-no-files-found: ignore
-          retention-days: 7
-      - id: proof2
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        continue-on-error: true
-        with:
-          path: ${{ runner.temp }}/picked/2.png
-          archive: false
-          if-no-files-found: ignore
-          retention-days: 7
-      - id: proof3
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        continue-on-error: true
-        with:
-          path: ${{ runner.temp }}/picked/3.png
-          archive: false
-          if-no-files-found: ignore
-          retention-days: 7
-      - id: proof4
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        continue-on-error: true
-        with:
-          path: ${{ runner.temp }}/picked/4.png
-          archive: false
-          if-no-files-found: ignore
-          retention-days: 7
       - id: lock
         name: Test lock
         run: node plugins/serio-focus/scripts/lifecycle/lock.mjs "$PR"
@@ -205,10 +184,6 @@ jobs:
           LOCK_NOTE: ${{ steps.lock.outputs.note }}
           RESULTS: ${{ runner.temp }}/junit
           REVERT: ${{ runner.temp }}/revert
-          PROOF_1: ${{ steps.proof1.outputs.artifact-url }}
-          PROOF_2: ${{ steps.proof2.outputs.artifact-url }}
-          PROOF_3: ${{ steps.proof3.outputs.artifact-url }}
-          PROOF_4: ${{ steps.proof4.outputs.artifact-url }}
         run: node plugins/serio-focus/scripts/lifecycle/acceptance.mjs "$PR" "$RESULTS" --post
       - name: Gate record
         if: always()
@@ -219,20 +194,7 @@ jobs:
           RESULTS: ${{ runner.temp }}/junit
           REVERT: ${{ runner.temp }}/revert
           TESTS: ${{ needs.tests.result }}
-          PROOF_1: ${{ steps.proof1.outputs.artifact-url }}
-          PROOF_2: ${{ steps.proof2.outputs.artifact-url }}
-          PROOF_3: ${{ steps.proof3.outputs.artifact-url }}
-          PROOF_4: ${{ steps.proof4.outputs.artifact-url }}
         run: VERIFIER=$(git rev-parse HEAD) node plugins/serio-focus/scripts/lifecycle/acceptance.mjs "$PR" "$RESULTS" --record "$RUNNER_TEMP/gate.json"
-      - id: archive-token
-        if: always()
-        continue-on-error: true
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
-        with:
-          app-id: ${{ secrets.AGENT_APP_ID }}
-          private-key: ${{ secrets.AGENT_APP_KEY }}
-          owner: serio-ngo
-          repositories: lifecycle-runs
       - name: Archive gate result
         if: always() && steps.archive-token.outcome == 'success'
         continue-on-error: true
