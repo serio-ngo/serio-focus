@@ -150,14 +150,23 @@ function selfTest() {
   assert.deepEqual(approved.calls, ['POST repos/o/r/labels', 'POST repos/o/r/issues/9/labels', 'POST repos/o/r/issues/7/labels'], 'an approval that leaves the pull request clean adds the label at once');
   assert.deepEqual(asked.calls, ['POST repos/o/r/labels', `DELETE repos/o/r/issues/9/labels/${LABEL}`, `DELETE repos/o/r/issues/7/labels/${LABEL}`], 'a change request takes the label off at once');
   assert.deepEqual(refs('o/r', 'Fixes #7\nFixes O/Ops#3\nsee #8'), ['o/r#7', 'o/ops#3']);
-  console.log(`ready self-test: ${cases.length + 14} checks passed`);
+  const listed = { all: () => [{ repositories: [{ full_name: 'o/a', name: 'a' }, { full_name: 'o/b', name: 'b', archived: true }, { full_name: 'o/s', name: 's' }] }] };
+  assert.throws(() => targets({ ALL: 'true', CROSS_TOKEN: '' }, listed, [], 'o/ops'), /needs CROSS_TOKEN/, 'an all-repository sweep without the App token fails instead of sweeping only its own repository');
+  assert.deepEqual([targets({ ALL: 'true', CROSS_TOKEN: 't' }, listed, ['s'], 'o/ops'), targets({}, listed, [], 'o/ops')], [['o/a'], ['o/ops']], 'an all-repository sweep lists the App\'s live repositories minus skipped ones; otherwise only its own');
+  console.log(`ready self-test: ${cases.length + 16} checks passed`);
+}
+
+export function targets(env, cross, skip, here) {
+  if (env.ALL !== 'true') return [here];
+  if (!env.CROSS_TOKEN) throw new Error('an all-repository sweep needs CROSS_TOKEN: the caller has no AGENT_APP_ID and AGENT_APP_KEY secrets');
+  return cross.all('installation/repositories?per_page=100').flatMap((p) => p.repositories || p).filter((r) => !r.archived && !skip.includes(r.name)).map((r) => r.full_name);
 }
 
 function main() {
   const own = { one, all, send }, cross = via(process.env.CROSS_TOKEN) || own, skip = flag('--skip').split(',').filter(Boolean), here = repoOf();
   const opts = { removeOnly: process.env.REMOVE_ONLY === 'true', wait: () => execFileSync('sleep', ['5']) };
   try {
-    const repos = process.env.ALL === 'true' ? cross.all('installation/repositories?per_page=100').flatMap((p) => p.repositories || p).filter((r) => !r.archived && !skip.includes(r.name)).map((r) => r.full_name) : [here];
+    const repos = targets(process.env, cross, skip, here);
     for (const repo of repos) try { const log = sweep(repo, repo === here ? own : cross, cross, opts); console.log(log.join('\n')); if (log.some((l) => /not swept|not reached|not closed/.test(l))) process.exitCode = 1; } catch (e) { console.log(`${repo}: not swept: ${String(e.message).split('\n')[0].slice(0, 160)}`); process.exitCode = 1; }
   } catch (e) { console.log(`not swept: ${String(e.message).split('\n')[0].slice(0, 160)}`); process.exitCode = 1; }
 }
