@@ -43,7 +43,7 @@ jobs:
     timeout-minutes: 20
     concurrency:
       group: gate-tests-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
-      cancel-in-progress: true
+      cancel-in-progress: ${{ github.event.action == 'synchronize' }}
     permissions:
       contents: read
       packages: read
