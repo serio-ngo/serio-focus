@@ -1,14 +1,14 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 
-const call = (args, input, tries = 3) => {
-  try {
-    return execFileSync('gh', ['api', ...args], { encoding: 'utf8', input, maxBuffer: 64e6, stdio: ['pipe', 'pipe', 'pipe'] });
-  } catch (e) {
-    if (input === undefined && tries > 1 && /dial tcp|timeout|connection reset|unexpected EOF/i.test(String(e.stderr))) return call(args, input, tries - 1);
-    throw e;
+const TRANSIENT = /dial tcp|timeout|connection reset|wsarecv|unexpected EOF|HTTP 50[234]/i;
+export const retry = (run, wait = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms), tries = 3) => {
+  for (let k = 1; ; k++) try { return run(); } catch (e) {
+    if (k === tries || !TRANSIENT.test(String(e.stderr))) throw e;
+    wait(k * 2000);
   }
 };
+const call = (args, input) => retry(() => execFileSync('gh', ['api', ...args], { encoding: 'utf8', input, maxBuffer: 64e6, stdio: ['pipe', 'pipe', 'pipe'] }), undefined, input === undefined ? 3 : 1);
 export const one = (path) => JSON.parse(call([path]));
 export const all = (path) => JSON.parse(call([path, '--paginate', '--slurp'])).flat();
 export const send = (method, path, body) => JSON.parse(call([path, '-X', method, '--input', '-'], JSON.stringify(body)) || 'null');

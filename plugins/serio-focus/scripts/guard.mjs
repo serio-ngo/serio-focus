@@ -39,6 +39,7 @@ const deny = (reason) => process.stdout.write(JSON.stringify({ hookSpecificOutpu
 
 const SHELL = /^(?:Bash|PowerShell)$/;
 const OUTWARD = /\bgh(?:\.exe)?\s|\bgit(?:\.exe)?\s+(?:commit|tag|notes)\b/i;
+const READS = /\bgh(?:\.exe)?\s+(?:(?:issue|pr|run|repo|release|label|workflow)\s+(?:view|list|status|diff|checks|watch)|search|status)\b/gi;
 const SPAN = 8;
 const COMMAND = /^\s*(?:[$>]\s*)?(?:gh|git|npm|npx|node|cd|pwsh|powershell|wrangler|claude)\b.*$/gm;
 const words = (text) => String(text).replace(/\S*[\\/]\S*/g, ' ').toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[̀-ͯ]/g, '').match(/[a-z0-9]+/g) || [];
@@ -61,7 +62,7 @@ function chat(file) {
 function sent(tool, input, cwd) {
   if (!SHELL.test(tool)) return JSON.stringify(input);
   const command = String(input.command || '');
-  if (!OUTWARD.test(command)) return '';
+  if (!OUTWARD.test(command.replace(READS, ' '))) return '';
   const files = [...new Set([...command.matchAll(/"([^"\n]+)"|'([^'\n]+)'/g), ...command.matchAll(/([^\s;|&()<>"'=@$`]+)/g)].map((hit) => hit.slice(1).find(Boolean)))];
   const dirs = [cwd || '.', ...[...command.matchAll(/\b(?:cd|Set-Location|pushd|sl)\s+(?:"([^"]+)"|'([^']+)'|([^\s;|&)]+))/gi)].map((hit) => hit.slice(1).find(Boolean).replace(/^\/([a-z])\//i, '$1:/'))];
   const read = (file) => dirs.reduce((found, dir) => { if (found) return found; try { return readFileSync(path.resolve(cwd || '.', dir, file), 'utf8'); } catch { return ''; } }, '');
@@ -112,12 +113,14 @@ function selfTest() {
   const denied = ['gh issue create -t x -b "Wywal te BUZIE z ludka, wieksze oczy troche i"', 'gh issue comment 1 --body-file body.md', 'git commit -F "body.md"',
     'cd other && gh issue create --body-file issue.md', 'gh issue comment 3 --body-file - < body.md', 'gh issue create --body "$(cat body.md)"',
     'gh pr comment 2 --body (Get-Content body.md -Raw)', 'cat body.md | gh issue create --body-file -', 'GH Issue Create --body-file body.md', 'gh issue create --body (get-content body.md -Raw)', 'set-location other; gh issue create --body-file issue.md', 'gh issue create --body (gc body.md -Raw)', 'gh.exe issue create --body-file body.md', 'git.exe commit -F body.md','gh pr merge 3 --squash --body "wywal te buzie z ludka wieksze oczy troche i"', 'gh issue create --body-file "other/issue.md"','gh api repos/o/r/issues/1/comments -F body=@body.md','gh pr create -b "I want a simple solution with constant game levels"', 'gh issue edit 2 -b "> zrob dodatkowe issue na przeniesienie gry teraz do"'];
+  denied.push('gh issue view 2; gh issue comment 1 --body-file body.md');
   for (const command of denied) assert.match(run('Bash', { command }) || '', /^CHAT QUOTE/, command);
   assert.match(run('mcp__serio-lifecycle__act', { body: 'wywal te buzie z ludka wieksze oczy troche' }) || '', /^CHAT QUOTE/);
   const allowed = ['gh issue create -t x -b "Remove the mouth; eyes slightly larger"', 'gh pr comment 4 -b "zasady repozytorium ktore codex dokleja do kazdej rozmowy tutaj"', 'cat > new.md <<\'EOF\'\nx\nEOF\ngh issue create -b "short"','echo wywal te buzie z ludka wieksze oczy troche',
     'gh pr comment 1 -b "max cztery potwory na pokoj zawsze tutaj bez wyjatku"', 'gh pr comment 1 -b "meta tekst ktory nie jest czatem wcale nigdy przenigdy"',
     'gh pr comment 1 -b "reguly systemu ktore nie sa slowami wlasciciela nigdy tutaj"', 'gh pr comment 1 -b "raport innej sesji o scalaniu galezi dzisiaj po poludniu"',
     'git commit -m "npm run verify and then commit the brand rules file here"', 'gh issue edit 2 -b "Related: https://github.com/serio-ngo/ops/issues/150"'];
+  allowed.push('gh issue view 2 --comments && cat body.md', 'grep -n x body.md; gh pr list');
   for (const command of allowed) assert.equal(run('PowerShell', { command }), undefined, command);
   assert.equal(run('Write', { content: said }), undefined);
   const hooks = JSON.parse(readFileSync(new URL('../hooks/hooks.json', import.meta.url), 'utf8')).hooks.PreToolUse.map((entry) => new RegExp(entry.matcher));
