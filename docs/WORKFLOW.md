@@ -77,6 +77,7 @@ Runs share no memory. They hand off through comments on the task, written and re
 | Turns and minutes per stage | `spec-review` 40, 10 · `write-tests` 80, 20 · `deliver` 160, 40 · `pr-loop` 60, 15; twice that for a review of more than 4 criteria | `route.mjs` `CAPS` |
 | Criteria per task | 8, one whole feature; each an assertion `Given …, When …, Then …` | `spec-review.schema.json` |
 | Added test lines | 40 per criterion, 80 per e2e criterion | `acceptance.mjs` |
+| Tests in a pull request without a task | None; with the label `local-dev` reported, not enforced (never on `agent/<N>-…`) | `acceptance.mjs` |
 | Fix runs per pull request | 2 red CI runs, then `needs-human` | `route.mjs` |
 | Tests runs per task | 2, pushed or parked, then `needs-human` with one decision | `route.mjs` |
 | Agents at once; agents starting agents | 4; none | `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`, `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` in `lifecycle-agent.yml`; in your own settings for sessions by hand |

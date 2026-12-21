@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- The label `local-dev` marks a pull request developed by hand outside a lifecycle task: the gate reports the test limits instead of failing on them, a repeated route still fails, and an `agent/<N>-…` task ignores the label; 248 of 653 gate runs outside tasks were red only on these limits, 212 of them with green tests (21 December 2026).
 - Codex gives the final review: when deliver marks a pull request ready, or opens one ready, it comments `@codex review`, since Codex skips a draft and a draft the bot marks ready (meme-protocol PR 63, owner, 19 December 2026).
 - The acceptance report shows each e2e criterion's screenshot inline: the gate commits the picked screenshots to `serio-ngo/lifecycle-runs` under `proof/` and embeds them, instead of linking an Actions artifact a comment cannot show; a screenshot is optional, so the line lists only criteria whose test left one, and a change with no UI test has no line (meme-protocol PR 63, owner, 19 December 2026).
 - An all-repository `ready.mjs` sweep without `CROSS_TOKEN` now fails with the missing `AGENT_APP_ID` and `AGENT_APP_KEY` secrets named, instead of sweeping only its own repository and passing (ops schedule, 16 December 2026).

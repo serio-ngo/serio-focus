@@ -21,6 +21,7 @@ Check pull request $ARGUMENTS with the lifecycle scripts. Requires an authentica
 | Changing a locked path | A person pushes the change and gives a new `tests-ok` |
 
 - Add `--repo <owner>/<name>` when the checkout is not the pull request's repository.
+- `local-dev`, a label on a pull request outside `agent/<N>-…`: step 3 reports the test limits and passes; a repeated route still fails, and a task ignores the label. After labelling, `gh run rerun <run> --failed` is enough.
 - Add `--post` to step 3 only inside the repository's own trusted workflow; a local run prints the report.
 - Without a ruleset that restricts updates of the default branch, a local run's lock and freeze are advisory: the agent shares the developer's login.
 - A failed step is a finding to report, never something to repair by editing a test, the spec or a script.
