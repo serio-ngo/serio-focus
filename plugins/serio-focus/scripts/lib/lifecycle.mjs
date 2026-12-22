@@ -15,7 +15,7 @@ export const send = (method, path, body) => JSON.parse(call([path, '-X', method,
 export const raw = (path) => { try { return call([path, '-H', 'Accept: application/vnd.github.raw']); } catch { return ''; } };
 
 export const repoOf = () => process.env.GITHUB_REPOSITORY
-  || execFileSync('gh', ['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner'], { encoding: 'utf8' }).trim();
+  || retry(() => execFileSync('gh', ['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner'], { encoding: 'utf8' })).trim();
 export const flag = (name) => { const i = process.argv.indexOf(name); return i < 0 ? '' : process.argv[i + 1] || ''; };
 export const EFFORT = { 'spec-review': 'high', 'write-tests': 'high', deliver: 'high', 'pr-loop': 'high' };
 
