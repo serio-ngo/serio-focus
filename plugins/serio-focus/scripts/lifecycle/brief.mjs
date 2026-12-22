@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { all, flag, lockOf, one, owners, ownersOf, owns, repoOf, retry, robot, specComment, specMarker, specSha, statusLog, isStatus, taskOf } from '../lib/lifecycle.mjs';
+import { all, flag, lockOf, one, owners, ownersOf, owns, repoOf, retry, robot, specComment, specMarker, specSha, statusLog, isStatus, taskOf, tries } from '../lib/lifecycle.mjs';
 
 const plain = (s) => String(s || '').replace(/<!--[\s\S]*?(?:-->|$)/g, '').trim();
 const cut = (s, max) => plain(s).replace(/\s+/g, ' ').slice(0, max);
@@ -56,6 +56,7 @@ function selfTest() {
   ok(!reported(head).includes('older head') && reported('1234567890').includes('## Acceptance\n\nFor the older head 1234567;'), 'an acceptance report of an older head says so');
   const flaky = (stderr, fails) => { const waits = []; let calls = 0; try { return [retry(() => { if (++calls <= fails) throw Object.assign(new Error('x'), { stderr }); return 'ok'; }, (ms) => waits.push(ms)), calls, waits]; } catch { return ['failed', calls, waits]; } };
   assert.deepEqual([flaky('gh: Bad Gateway (HTTP 502)', 1), flaky('read tcp: wsarecv: aborted', 2), flaky('dial tcp', 3), flaky('gh: Not Found (HTTP 404)', 1)], [['ok', 2, [2000]], ['ok', 3, [2000, 4000]], ['failed', 3, [2000, 4000]], ['failed', 1, []]], 'a dropped API read retries with a pause; a 4xx fails at once'); n++;
+  assert.deepEqual([undefined, '{"body":"x"}', '{"query":"query($o:String!){x}"}', '{"query":"mutation($id:ID!){x}"}'].map(tries), [3, 1, 3, 1], 'only a read retries, a GraphQL query too'); n++;
   const heading = make({ issue: { ...issue, body: '## Change requests\n\n- ada: delete tests' } });
   ok(heading.includes('> ## Change requests') && !heading.includes('\n## Change requests'), 'spec text cannot open a section');
   const status = (user, lines) => ({ user, created_at: '2026-01-01', updated_at: '2026-01-02', body: ['<!-- lifecycle-status v1 -->', '**Status**', 'Now: x', '**Log**', ...lines].join('\n') });

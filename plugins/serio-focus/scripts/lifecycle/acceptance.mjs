@@ -110,7 +110,7 @@ function selfTest() {
   assert.match(byHand(flagged).body, /not enforced\nTests only: .*\nTest cases no criterion names: `x`\n/, 'local-dev still names what it lets through');
   const reverted = path.join(repo, 'reverted'); mkdirSync(path.join(reverted, 'all'), { recursive: true });
   const without = (xml) => { writeFileSync(path.join(reverted, 'all/unit.xml'), xml); return byHand(flagged, 'fix/x', reverted, '', [{ filename: 'src/a.ts', additions: 1, deletions: 0 }]); };
-  assert.deepEqual([without('<testcase name="suite › x"/>'), without('<testcase name="x"><failure/></testcase>')].map((r) => [r.ok, /\nPasses without the change: `x`$/.test(r.body)]), [[true, true], [true, false]], 'local-dev names a new test that passes without the change');
+  assert.deepEqual([without('<testcase name="suite › x"/>'), without('<testcase name="old › x"/><testcase name="new › x"><failure/></testcase>')].map((r) => [r.ok, /\nPasses without the change: `x`$/.test(r.body)]), [[true, true], [true, false]], 'local-dev names a new test that passes without the change');
   without('<testcase name="x"/>');
   assert.match(byHand(flagged, 'fix/x', '', path.join(reverted, 'all')).body, /\nPasses without the change: `x`$/, 'with no production file the head results are the results without the change');
   const gh = { one: () => ({ head: { ref: 'fix/x', sha: 'h', repo: { full_name: 'o/r' } }, base: { repo: { full_name: 'o/r' } } }), all: () => [] };
@@ -164,7 +164,7 @@ export function accept({ repo, number, dir, tested, lock, link, post, revert, pr
   const read = (d) => walk(d).flatMap((file) => cases(readFileSync(file, 'utf8')));
   if (!n) {
     const local = pr.labels?.some((l) => l.name === LOCAL), over = limits(list, ''), from = list.some((f) => production(f.filename)) ? revert && path.join(revert, 'all') : dir, bare = local && from && existsSync(from) ? read(from) : [];
-    const idle = added(list).found.filter((c) => bare.some((t) => t.result === 'passed' && t.name.split(/ [›>] /).at(-1) === c));
+    const idle = added(list).found.filter((c) => outcome(bare.map((t) => ({ ...t, name: t.name.split(/ [›>] /).at(-1) })), c) === 'passed');
     if (idle.length) over.push(`Passes without the change: ${idle.map((c) => `\`${cell(c)}\``).join(', ')}`);
     const fails = [...local || !over.length ? [] : [...over, `Made by hand? Label the pull request ${LOCAL} and rerun this job: these limits are then reported, not enforced`], ...routes(repeats)];
     return { ok: !fails.length, body: [`acceptance: not a lifecycle pull request${local ? `; ${LOCAL}: test limits are reported, not enforced` : ''}`, ...local ? over : [], ...fails].join('\n') };

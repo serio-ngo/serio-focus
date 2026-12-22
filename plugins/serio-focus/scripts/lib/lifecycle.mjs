@@ -8,7 +8,8 @@ export const retry = (run, wait = (ms) => Atomics.wait(new Int32Array(new Shared
     wait(k * 2000);
   }
 };
-const call = (args, input) => retry(() => execFileSync('gh', ['api', ...args], { encoding: 'utf8', input, maxBuffer: 64e6, stdio: ['pipe', 'pipe', 'pipe'] }), undefined, input === undefined ? 3 : 1);
+export const tries = (input) => input === undefined || /^\{"query":"query\b/.test(input) ? 3 : 1;
+export const call = (args, input, env = process.env) => retry(() => execFileSync('gh', ['api', ...args], { encoding: 'utf8', input, maxBuffer: 64e6, env, stdio: ['pipe', 'pipe', 'pipe'] }), undefined, tries(input));
 export const one = (path) => JSON.parse(call([path]));
 export const all = (path) => JSON.parse(call([path, '--paginate', '--slurp'])).flat();
 export const send = (method, path, body) => JSON.parse(call([path, '-X', method, '--input', '-'], JSON.stringify(body)) || 'null');

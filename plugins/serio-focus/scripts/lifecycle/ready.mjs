@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { closers } from './push.mjs';
-import { all, flag, one, repoOf, retry, robot, send, specMarker, specSha, taskOf } from '../lib/lifecycle.mjs';
+import { all, call, flag, one, repoOf, robot, send, specMarker, specSha, taskOf } from '../lib/lifecycle.mjs';
 
 export const LABEL = 'ready-to-merge';
 const THREADS = 'query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:100){totalCount nodes{isResolved}}}}}';
@@ -71,7 +71,7 @@ export function sweep(repo, io, cross = io, { removeOnly = false, wait = () => {
 
 const via = (token) => {
   if (!token) return null;
-  const gh = (args, input) => retry(() => execFileSync('gh', ['api', ...args], { encoding: 'utf8', input, maxBuffer: 64e6, env: { ...process.env, GH_TOKEN: token }, stdio: ['pipe', 'pipe', 'pipe'] }), undefined, input === undefined ? 3 : 1);
+  const gh = (args, input) => call(args, input, { ...process.env, GH_TOKEN: token });
   return { one: (p) => JSON.parse(gh([p])), all: (p) => JSON.parse(gh([p, '--paginate', '--slurp'])).flat(), send: (m, p, b) => JSON.parse(gh([p, '-X', m, '--input', '-'], JSON.stringify(b)) || 'null') };
 };
 
