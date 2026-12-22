@@ -104,13 +104,15 @@ function selfTest() {
   assert.equal(routed.ok, false, 'a repeated route fails'); assert.ok(routed.body.split('\n').includes(line), routed.body);
   const plain = accept({ repo: 'o/r', number: 1, revert: path.join(repo, 'revert') }, { one: () => ({ head: { ref: 'fix/x', repo: { full_name: 'o/r' } }, base: { repo: { full_name: 'o/r' } } }), all: () => [] });
   assert.deepEqual([plain.ok, plain.body.split('\n').at(-1)], [false, line], 'a pull request outside the lifecycle fails on a repeated route');
-  const byHand = (labels, ref = 'fix/x', rev = '') => accept({ repo: 'o/r', number: 1, revert: rev }, { one: (p) => (/issues/.test(p) ? { title: 't', body: '' } : { labels, head: { ref, sha: 'h', repo: { full_name: 'o/r' } }, base: { repo: { full_name: 'o/r' } } }), all: (p) => (/files/.test(p) ? [{ filename: 'tests/a.test.ts', additions: 9, deletions: 0, patch: "+it('x', () => {" }] : []), raw: () => '' }), flagged = [{ name: LOCAL }];
+  const byHand = (labels, ref = 'fix/x', rev = '', dir = '', more = []) => accept({ repo: 'o/r', number: 1, revert: rev, dir }, { one: (p) => (/issues/.test(p) ? { title: 't', body: '' } : { labels, head: { ref, sha: 'h', repo: { full_name: 'o/r' } }, base: { repo: { full_name: 'o/r' } } }), all: (p) => (/files/.test(p) ? [{ filename: 'tests/a.test.ts', additions: 9, deletions: 0, patch: "+it('x', () => {" }, ...more] : []), raw: () => '' }), flagged = [{ name: LOCAL }];
   assert.deepEqual([byHand([]), byHand(flagged), byHand(flagged, 'fix/x', path.join(repo, 'revert')), byHand(flagged, 'agent/7-x')].map((r) => r.ok), [false, true, false, false], 'local-dev lifts only the test limits, never a repeated route or a lifecycle task');
   assert.match(byHand([]).body, /\nMade by hand\? Label the pull request local-dev /, 'a red limit names the flag');
   assert.match(byHand(flagged).body, /not enforced\nTests only: .*\nTest cases no criterion names: `x`\n/, 'local-dev still names what it lets through');
   const reverted = path.join(repo, 'reverted'); mkdirSync(path.join(reverted, 'all'), { recursive: true });
-  const without = (xml) => { writeFileSync(path.join(reverted, 'all/unit.xml'), xml); return byHand(flagged, 'fix/x', reverted); };
+  const without = (xml) => { writeFileSync(path.join(reverted, 'all/unit.xml'), xml); return byHand(flagged, 'fix/x', reverted, '', [{ filename: 'src/a.ts', additions: 1, deletions: 0 }]); };
   assert.deepEqual([without('<testcase name="suite › x"/>'), without('<testcase name="x"><failure/></testcase>')].map((r) => [r.ok, /\nPasses without the change: `x`$/.test(r.body)]), [[true, true], [true, false]], 'local-dev names a new test that passes without the change');
+  without('<testcase name="x"/>');
+  assert.match(byHand(flagged, 'fix/x', '', path.join(reverted, 'all')).body, /\nPasses without the change: `x`$/, 'with no production file the head results are the results without the change');
   const gh = { one: () => ({ head: { ref: 'fix/x', sha: 'h', repo: { full_name: 'o/r' } }, base: { repo: { full_name: 'o/r' } } }), all: () => [] };
   assert.equal(record({ repo: 'o/r', number: 1, lock: 'success', note: 'n', revert: path.join(repo, 'revert') }, gh).acceptance, plain.body, 'the gate record holds the posted report');
   assert.deepEqual(strings("'/about' `/en/` '/a/ b' '/c, d' s.replace(/'/gu, '')"), ['/about', '/en'], 'a path ends at its closing quote: text or a regex flag before a space or comma is none');
@@ -161,7 +163,7 @@ export function accept({ repo, number, dir, tested, lock, link, post, revert, pr
   const repeats = revert && existsSync(path.join(revert, 'routes.json')) ? JSON.parse(readFileSync(path.join(revert, 'routes.json'), 'utf8')) : [];
   const read = (d) => walk(d).flatMap((file) => cases(readFileSync(file, 'utf8')));
   if (!n) {
-    const local = pr.labels?.some((l) => l.name === LOCAL), over = limits(list, ''), bare = local && revert && existsSync(path.join(revert, 'all')) ? read(path.join(revert, 'all')) : [];
+    const local = pr.labels?.some((l) => l.name === LOCAL), over = limits(list, ''), from = list.some((f) => production(f.filename)) ? revert && path.join(revert, 'all') : dir, bare = local && from && existsSync(from) ? read(from) : [];
     const idle = added(list).found.filter((c) => bare.some((t) => t.result === 'passed' && t.name.split(/ [›>] /).at(-1) === c));
     if (idle.length) over.push(`Passes without the change: ${idle.map((c) => `\`${cell(c)}\``).join(', ')}`);
     const fails = [...local || !over.length ? [] : [...over, `Made by hand? Label the pull request ${LOCAL} and rerun this job: these limits are then reported, not enforced`], ...routes(repeats)];

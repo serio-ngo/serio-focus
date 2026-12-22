@@ -5,8 +5,9 @@
 ## Unreleased
 
 - The label `local-dev` marks a pull request developed by hand outside a lifecycle task: the gate reports the test limits instead of failing on them, a repeated route still fails, and an `agent/<N>-…` task ignores the label; 248 of 653 gate runs outside tasks were red only on these limits, 212 of them with green tests (21 December 2026).
-- With `local-dev` the gate also names each new test that passes with the production change reverted, so a hand-made pull request shows whether its tests prove anything.
-- A push cancels the `tests` job of the gate still running for an older head of the same pull request, and a cancelled gate archives nothing: 596 of 866 archived gate runs tested a head a later push replaced (serio-focus#174).
+- The lifecycle has two paths: a change to login, permissions, payments, personal data, deletion of data, a migration, `.github/` or a gate script runs as a task with `spec-ok` and `tests-ok`; every other change takes the short path, one attended `deliver` run and the merge (owner, 21 December 2026).
+- With `local-dev` the gate also names each new test that passes with the production change reverted, or with no production change at all, so a hand-made pull request shows whether its tests prove anything.
+- Only a push cancels the `tests` job of the gate still running for an older head of the same pull request, and a cancelled gate archives nothing: 596 of 866 archived gate runs tested a head a later push replaced (serio-focus#174).
 - A dropped GitHub API read retries twice, after 2 and 4 seconds, also on `wsarecv`, 502, 503 and 504; a write and a 4xx never retry.
 - The brief says when the acceptance report it shows is from an older head.
 - The guard no longer scans a command whose only `gh` calls read (`view`, `list`, `status`, `diff`, `checks`, `watch`, `search`) for chat words (part of serio-focus#180).
