@@ -27,7 +27,10 @@ A stage is one skill. By hand a person runs it in Claude Code; unattended, `life
 | `ready` | `node scripts/lifecycle/ready.mjs` | `lifecycle-ready.yml`: the `ready` job of every agent run (on a review event a pull request not yet clean only loses labels), and a schedule in a caller with `all: true` | Label `ready-to-merge` on each open pull request that is not a draft, has merge state `clean`, no change request, no unresolved thread and, for a task, a ready spec review of the task's current text, acceptance `pass` on its head and, for review checks only, a card row `Checks` where every check `holds`, and on the issues it closes; removed when that stops; an issue its repository's owner, member or collaborator opened (another repository's original: owner or member) whose body has the line `Moved from <owner>/<repo>#<N>` or `Copied 1:1 from <owner>/<repo>#<N>` closes that original when its author can write to the original's repository |
 | `improve` | `/serio-focus:improve <N>` | A code owner's command; the task is assigned | Every stage runs on Actions with the instructions of the improvement branch, is audited, and is rerun after a lifecycle fix; `spec-ok` and `tests-ok` given for the code owner who runs it; the merge stays a person's |
 
-`deliver` and `pr-loop` also work on any change that is not a task: plan, red test, build, review, pull request.
+| Path | Stages | A person gives |
+|---|---|---|
+| Full, for a change `deliver` lists as risky | `spec-review`, `write-tests`, `deliver`, `pr-loop`, `gate` | The spec, `spec-ok`, `tests-ok`, the merge |
+| Short, for every other change | `deliver` and `pr-loop` by hand; `gate` with the label `local-dev` | The request, the merge |
 
 ## Message bus
 
@@ -77,6 +80,7 @@ Runs share no memory. They hand off through comments on the task, written and re
 | Turns and minutes per stage | `spec-review` 40, 10 · `write-tests` 80, 20 · `deliver` 160, 40 · `pr-loop` 60, 15; twice that for a review of more than 4 criteria | `route.mjs` `CAPS` |
 | Criteria per task | 8, one whole feature; each an assertion `Given …, When …, Then …` | `spec-review.schema.json` |
 | Added test lines | 40 per criterion, 80 per e2e criterion | `acceptance.mjs` |
+| Tests in a pull request without a task | None; with the label `local-dev` reported, not enforced (never on `agent/<N>-…`), with each new test that passes without the change named | `acceptance.mjs` |
 | Fix runs per pull request | 2 red CI runs, then `needs-human` | `route.mjs` |
 | Tests runs per task | 2, pushed or parked, then `needs-human` with one decision | `route.mjs` |
 | Agents at once; agents starting agents | 4; none | `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`, `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` in `lifecycle-agent.yml`; in your own settings for sessions by hand |

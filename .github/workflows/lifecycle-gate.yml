@@ -41,6 +41,9 @@ jobs:
     name: tests
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 20
+    concurrency:
+      group: gate-tests-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event.action == 'synchronize' }}
     permissions:
       contents: read
       packages: read
@@ -186,7 +189,7 @@ jobs:
           REVERT: ${{ runner.temp }}/revert
         run: node plugins/serio-focus/scripts/lifecycle/acceptance.mjs "$PR" "$RESULTS" --post
       - name: Gate record
-        if: always()
+        if: always() && needs.tests.result != 'cancelled'
         continue-on-error: true
         env:
           LOCK: ${{ steps.lock.outcome }}
@@ -196,7 +199,7 @@ jobs:
           TESTS: ${{ needs.tests.result }}
         run: VERIFIER=$(git rev-parse HEAD) node plugins/serio-focus/scripts/lifecycle/acceptance.mjs "$PR" "$RESULTS" --record "$RUNNER_TEMP/gate.json"
       - name: Archive gate result
-        if: always() && steps.archive-token.outcome == 'success'
+        if: always() && needs.tests.result != 'cancelled' && steps.archive-token.outcome == 'success'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ steps.archive-token.outputs.token }}

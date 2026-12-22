@@ -4,6 +4,13 @@
 
 ## Unreleased
 
+- The label `local-dev` marks a pull request developed by hand outside a lifecycle task: the gate reports the test limits instead of failing on them, a repeated route still fails, and an `agent/<N>-…` task ignores the label; 248 of 653 gate runs outside tasks were red only on these limits, 212 of them with green tests (21 December 2026).
+- The lifecycle has two paths: a change to login, permissions, payments, personal data, deletion of data, a migration, `.github/` or a gate script runs as a task with `spec-ok` and `tests-ok`; every other change takes the short path, one attended `deliver` run and the merge (owner, 22 December 2026).
+- With `local-dev` the gate also names each new test that passes with the production change reverted, or with no production change at all, so a hand-made pull request shows whether its tests prove anything.
+- Only a push cancels the `tests` job of the gate still running for an older head of the same pull request, and a cancelled gate archives nothing: 596 of 866 archived gate runs tested a head a later push replaced (serio-focus#174).
+- A dropped GitHub API read retries twice, after 2 and 4 seconds, also on `wsarecv`, 502, 503 and 504; a write and a 4xx never retry.
+- The brief says when the acceptance report it shows is from an older head.
+- The guard no longer scans a command whose only `gh` calls read (`view`, `list`, `status`, `diff`, `checks`, `watch`, `search`) for chat words (part of serio-focus#180).
 - Codex gives the final review: when deliver marks a pull request ready, or opens one ready, it comments `@codex review`, since Codex skips a draft and a draft the bot marks ready (meme-protocol PR 63, owner, 19 December 2026).
 - The acceptance report shows each e2e criterion's screenshot inline: the gate commits the picked screenshots to `serio-ngo/lifecycle-runs` under `proof/` and embeds them, instead of linking an Actions artifact a comment cannot show; a screenshot is optional, so the line lists only criteria whose test left one, and a change with no UI test has no line (meme-protocol PR 63, owner, 19 December 2026).
 - An all-repository `ready.mjs` sweep without `CROSS_TOKEN` now fails with the missing `AGENT_APP_ID` and `AGENT_APP_KEY` secrets named, instead of sweeping only its own repository and passing (ops schedule, 16 December 2026).

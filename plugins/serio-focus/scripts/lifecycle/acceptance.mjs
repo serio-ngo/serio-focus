@@ -9,6 +9,7 @@ import { LOCKED } from './lock.mjs';
 import { all, flag, one, ownersOf, raw, repoOf, runLink, send, specComment, specOf, taskOf } from '../lib/lifecycle.mjs';
 
 const text = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+const LOCAL = 'local-dev';
 const cell = (s) => s.replace(/[|\r\n<>]/g, ' ').slice(0, 120);
 const CONFIG = /^\.github\/|(^|\/)(?:CODEOWNERS|package(?:-lock)?\.json|yarn\.lock|pnpm-lock\.yaml|tsconfig[^/]*\.json|\.[^/]*rc(?:\.[a-z]+)?|[^/]*\.config\.[^/]+)$|(^|\/)\.husky\//;
 const GATE = new RegExp(`${CONFIG.source}|(^|\\/)scripts?\\/`);
@@ -103,6 +104,15 @@ function selfTest() {
   assert.equal(routed.ok, false, 'a repeated route fails'); assert.ok(routed.body.split('\n').includes(line), routed.body);
   const plain = accept({ repo: 'o/r', number: 1, revert: path.join(repo, 'revert') }, { one: () => ({ head: { ref: 'fix/x', repo: { full_name: 'o/r' } }, base: { repo: { full_name: 'o/r' } } }), all: () => [] });
   assert.deepEqual([plain.ok, plain.body.split('\n').at(-1)], [false, line], 'a pull request outside the lifecycle fails on a repeated route');
+  const byHand = (labels, ref = 'fix/x', rev = '', dir = '', more = []) => accept({ repo: 'o/r', number: 1, revert: rev, dir }, { one: (p) => (/issues/.test(p) ? { title: 't', body: '' } : { labels, head: { ref, sha: 'h', repo: { full_name: 'o/r' } }, base: { repo: { full_name: 'o/r' } } }), all: (p) => (/files/.test(p) ? [{ filename: 'tests/a.test.ts', additions: 9, deletions: 0, patch: "+it('x', () => {" }, ...more] : []), raw: () => '' }), flagged = [{ name: LOCAL }];
+  assert.deepEqual([byHand([]), byHand(flagged), byHand(flagged, 'fix/x', path.join(repo, 'revert')), byHand(flagged, 'agent/7-x')].map((r) => r.ok), [false, true, false, false], 'local-dev lifts only the test limits, never a repeated route or a lifecycle task');
+  assert.match(byHand([]).body, /\nMade by hand\? Label the pull request local-dev /, 'a red limit names the flag');
+  assert.match(byHand(flagged).body, /not enforced\nTests only: .*\nTest cases no criterion names: `x`\n/, 'local-dev still names what it lets through');
+  const reverted = path.join(repo, 'reverted'); mkdirSync(path.join(reverted, 'all'), { recursive: true });
+  const without = (xml) => { writeFileSync(path.join(reverted, 'all/unit.xml'), xml); return byHand(flagged, 'fix/x', reverted, '', [{ filename: 'src/a.ts', additions: 1, deletions: 0 }]); };
+  assert.deepEqual([without('<testcase name="suite › x"/>'), without('<testcase name="old › x"/><testcase name="new › x"><failure/></testcase>')].map((r) => [r.ok, /\nPasses without the change: `x`$/.test(r.body)]), [[true, true], [true, false]], 'local-dev names a new test that passes without the change');
+  without('<testcase name="x"/>');
+  assert.match(byHand(flagged, 'fix/x', '', path.join(reverted, 'all')).body, /\nPasses without the change: `x`$/, 'with no production file the head results are the results without the change');
   const gh = { one: () => ({ head: { ref: 'fix/x', sha: 'h', repo: { full_name: 'o/r' } }, base: { repo: { full_name: 'o/r' } } }), all: () => [] };
   assert.equal(record({ repo: 'o/r', number: 1, lock: 'success', note: 'n', revert: path.join(repo, 'revert') }, gh).acceptance, plain.body, 'the gate record holds the posted report');
   assert.deepEqual(strings("'/about' `/en/` '/a/ b' '/c, d' s.replace(/'/gu, '')"), ['/about', '/en'], 'a path ends at its closing quote: text or a regex flag before a space or comma is none');
@@ -123,24 +133,27 @@ function selfTest() {
   assert.deepEqual(put, [['PUT', 'repos/serio-ngo/lifecycle-runs/contents/proof/o/r/1-1/1.png', 'cG5n']]);
   let left = 1; const busy = { send: () => { if (left--) throw new Error('HTTP 409: is at a but expected b'); } };
   assert.deepEqual([host({ dir: pics, repo: 'o/r', run: '1-1' }, busy)[0], host({ dir: pics, repo: 'o/r', run: '1-1' }, { send: () => { throw new Error('HTTP 500'); } })[0]], [put.length && 'https://github.com/serio-ngo/lifecycle-runs/blob/main/proof/o/r/1-1/1.png?raw=true', ''], 'a conflicting archive write retries; another failure leaves that screenshot out without dropping the rest');
-  console.log(`acceptance self-test: ${list.length + 25} checks passed`);
+  console.log(`acceptance self-test: ${list.length + 29} checks passed`);
 }
 
 const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(dir, e.name)) : e.name.endsWith('.xml') ? [path.join(dir, e.name)] : []);
 
-const limits = (files, review) => {
-  const k = specOf(review)?.ac.length || 0, named = [...mapping(review).values()], e2e = visual(review).filter(({ n }) => specOf(review)?.ac.includes(n)).length;
+const added = (files) => {
   const tests = files.filter((f) => LOCKED.test(f.filename) && !CONFIG.test(f.filename) && !/^\.(claude|agents)\//.test(f.filename));
   const seen = tests.flatMap((f) => String(f.patch || '').split('\n').flatMap((l) => { const m = /^([+-])\s*(?:(?:it|test)\(\s*(['"`])(.*?)\2|(?:async\s+)?def\s+(test_\w+))/.exec(l); return m ? [[m[1], m[3] ?? m[4]]] : []; }));
   const gone = seen.filter(([s]) => s === '-').map(([, c]) => c);
-  const found = seen.filter(([s, c]) => s === '+' && !(gone.includes(c) && gone.splice(gone.indexOf(c), 1))).map(([, c]) => c);
+  return { found: seen.filter(([s, c]) => s === '+' && !(gone.includes(c) && gone.splice(gone.indexOf(c), 1))).map(([, c]) => c), lines: tests.reduce((sum, f) => sum + Math.max(0, (f.additions || 0) - (f.deletions || 0)), 0) };
+};
+
+const limits = (files, review) => {
+  const k = specOf(review)?.ac.length || 0, named = [...mapping(review).values()], e2e = visual(review).filter(({ n }) => specOf(review)?.ac.includes(n)).length;
+  const { found, lines } = added(files);
   const lost = [...new Set(found.filter((c) => !named.some((t) => t === c || t.split(' › ').at(-1) === c)))];
-  const added = tests.reduce((sum, f) => sum + Math.max(0, (f.additions || 0) - (f.deletions || 0)), 0);
   return [
     ...found.length && !files.some((f) => production(f.filename)) ? ['Tests only: the pull request adds test cases and changes no production file'] : [],
     ...lost.length ? [`Test cases no criterion names: ${lost.map((c) => `\`${cell(c)}\``).join(', ')}`] : [],
     ...found.length > k ? [`More test cases than criteria: ${found.length} for ${k}`] : [],
-    ...added > 40 * (k + e2e) ? [`More than 40 added test lines per criterion${e2e ? ' and 80 per e2e criterion' : ''}: ${added} for ${k}`] : [],
+    ...lines > 40 * (k + e2e) ? [`More than 40 added test lines per criterion${e2e ? ' and 80 per e2e criterion' : ''}: ${lines} for ${k}`] : [],
   ];
 };
 
@@ -148,14 +161,20 @@ export function accept({ repo, number, dir, tested, lock, link, post, revert, pr
   const pr = io.one(`repos/${repo}/pulls/${number}`), n = taskOf(pr);
   const list = io.all(`repos/${repo}/pulls/${number}/files?per_page=100`);
   const repeats = revert && existsSync(path.join(revert, 'routes.json')) ? JSON.parse(readFileSync(path.join(revert, 'routes.json'), 'utf8')) : [];
-  if (!n) { const fails = [...limits(list, ''), ...routes(repeats)]; return { ok: !fails.length, body: ['acceptance: not a lifecycle pull request', ...fails].join('\n') }; }
+  const read = (d) => walk(d).flatMap((file) => cases(readFileSync(file, 'utf8')));
+  if (!n) {
+    const local = pr.labels?.some((l) => l.name === LOCAL), over = limits(list, ''), from = list.some((f) => production(f.filename)) ? revert && path.join(revert, 'all') : dir, bare = local && from && existsSync(from) ? read(from) : [];
+    const idle = added(list).found.filter((c) => outcome(bare.map((t) => ({ ...t, name: t.name.split(/ [›>] /).at(-1) })), c) === 'passed');
+    if (idle.length) over.push(`Passes without the change: ${idle.map((c) => `\`${cell(c)}\``).join(', ')}`);
+    const fails = [...local || !over.length ? [] : [...over, `Made by hand? Label the pull request ${LOCAL} and rerun this job: these limits are then reported, not enforced`], ...routes(repeats)];
+    return { ok: !fails.length, body: [`acceptance: not a lifecycle pull request${local ? `; ${LOCAL}: test limits are reported, not enforced` : ''}`, ...local ? over : [], ...fails].join('\n') };
+  }
   if (tested && tested !== pr.head.sha) return { ok: true, body: 'acceptance: a newer head exists; the run for it writes the report' };
   const own = ownersOf(repo, io.raw);
   const review = specComment(io.all(`repos/${repo}/issues/${n}/comments?per_page=100`), own)?.body;
   let xml = [];
   try { xml = walk(dir); } catch { }
   const files = list.map((f) => f.filename), size = `+${pr.additions} −${pr.deletions} in ${pr.changed_files} files`;
-  const read = (d) => walk(d).flatMap((file) => cases(readFileSync(file, 'utf8')));
   const dirs = !revert || !existsSync(revert) ? [] : readdirSync(revert).sort(), skip = path.join(revert || '', 'skipped');
   const skipped = dirs.includes('skipped') ? readFileSync(skip, 'utf8').split('\n').filter(Boolean) : [];
   const free = dirs.filter((d) => /^\d+$/.test(d)).filter((d) => report({ review, tests: read(path.join(revert, d)), sha: pr.head.sha }).ok).map((d) => readFileSync(path.join(revert, d, 'file'), 'utf8').trim());
