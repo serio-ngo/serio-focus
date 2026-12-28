@@ -154,7 +154,7 @@ function upkeep(args = {}) {
   row('formatted', `${touched} file(s)`);
   const changed = [...pending].filter(([file, text]) => !existsSync(path.join(REPO, file)) || readFileSync(path.join(REPO, file), 'utf8') !== text);
   if (args.check && changed.length) { report(); fail(`generated artefacts are stale: ${changed.map(([file]) => file).join(', ')}`); }
-  const long = walk(path.join(REPO, 'plugins'), 'plugins').filter((file) => readFileSync(path.join(REPO, file), 'utf8').trimEnd().split('\n').length > 300);
+  const long = walk(path.join(REPO, 'plugins'), 'plugins').filter((file) => readFileSync(path.join(REPO, file), 'utf8').replace(/\r?\n$/, '').split('\n').length > 300);
   if (args.check && long.length) { report(); fail(`more than 300 lines: ${long.join(', ')}`); }
   for (const [file, text] of changed) {
     mkdirSync(path.dirname(path.join(REPO, file)), { recursive: true });
