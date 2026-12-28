@@ -36,7 +36,7 @@ const outcome = (tests, name) => {
   return !mine.length ? 'missing' : mine.find((t) => t.result !== 'passed')?.result || 'passed';
 };
 
-export function report({ review = '', tests, sha, lock = '', link = '', files = [], size = '', free = [], skipped = [], fails = [], without, repeats = [], proof = {} }) {
+export function report({ review = '', tests, sha, lock = '', link = '', files = [], free = [], skipped = [], fails = [], without, repeats = [], proof = {} }) {
   const spec = specOf(review), ac = spec?.ac || [], map = mapping(review);
   const rows = ac.map((n) => ({ n, name: map.get(n) ? cell(map.get(n)) : '-', result: outcome(tests, map.get(n)) }));
   const kept = without ? ac.filter((n) => outcome(without, map.get(n)) === 'passed') : [];
@@ -49,7 +49,7 @@ export function report({ review = '', tests, sha, lock = '', link = '', files = 
     ...rows.map((r) => `| AC${r.n} | ${r.name} | ${r.result} |`),
     ...notes.flatMap((l) => ['', l]),
     ...(shots.length ? ['', `Visual proof: ${shots.join(', ')}`] : []),
-    ...(size || files.length ? ['', `Changed: ${size} · gate files: ${files.filter((f) => GATE.test(f)).map((f) => `\`${cell(f)}\``).join(', ') || 'none'}`] : []),
+    ...(files.length ? ['', `Gate files changed: ${files.filter((f) => GATE.test(f)).map((f) => `\`${cell(f)}\``).join(', ') || 'none'}`] : []),
     ...(free.length ? ['', `Changes no test needs: ${free.map((f) => `\`${cell(f)}\``).join(', ')}`] : []),
     ...(skipped.length ? ['', `Not reverted in time: ${skipped.map((f) => `\`${cell(f)}\``).join(', ')}`] : []),
     ...(link ? ['', `Run and e2e traces: ${link}`] : []), '', `<!-- acceptance v1 sha=${sha} -->`,
@@ -62,9 +62,9 @@ function selfTest() {
   const junit = '<testsuites><testsuite><testcase name="sum adds two numbers" time="0.1"/><testcase name="Add shows 2 =&gt; &quot;5&quot;" classname="e2e"><system-out>x</system-out></testcase></testsuite></testsuites>';
   const review = spec('| AC1 | Given 2 \\| 3, When x | unit | `sum adds two numbers` |\n| AC2 | Given a | e2e | `Add shows 2 => "5"` |', '1,2');
   const pass = report({ review, tests: cases(junit), sha: 'abcdef123456' });
-  assert.equal(pass.ok, true); assert.match(pass.body, /\| AC1 \| sum adds two numbers \| passed \|\n\| AC2 \| Add shows 2 = {2}"5" \| passed \|/);  const changed = (files) => report({ review, tests: cases(junit), sha: 'abcdef1', size: '+3 −1 in 2 files', files }).body;
-  assert.match(changed(['src/a.mjs', '.github/workflows/ci.yml', 'scripts/x.sh']), /\nChanged: \+3 −1 in 2 files · gate files: `\.github\/workflows\/ci\.yml`, `scripts\/x\.sh`\n/);
-  assert.match(changed(['CODEOWNERS', '.eslintrc.json', '.husky/pre-commit', 'tsconfig.json', 'yarn.lock']), /gate files: `CODEOWNERS`, `\.eslintrc\.json`, `\.husky\/pre-commit`, `tsconfig\.json`, `yarn\.lock`\n/);
+  assert.equal(pass.ok, true); assert.match(pass.body, /\| AC1 \| sum adds two numbers \| passed \|\n\| AC2 \| Add shows 2 = {2}"5" \| passed \|/);  const changed = (files) => report({ review, tests: cases(junit), sha: 'abcdef1', files }).body;
+  assert.match(changed(['src/a.mjs', '.github/workflows/ci.yml', 'scripts/x.sh']), /\nGate files changed: `\.github\/workflows\/ci\.yml`, `scripts\/x\.sh`\n/);
+  assert.match(changed(['CODEOWNERS', '.eslintrc.json', '.husky/pre-commit', 'tsconfig.json', 'yarn.lock']), /Gate files changed: `CODEOWNERS`, `\.eslintrc\.json`, `\.husky\/pre-commit`, `tsconfig\.json`, `yarn\.lock`\n/);
   assert.doesNotMatch(changed(['scripts/x\n| AC1 | forged | passed |']), /\n\| AC1 \| forged/);
   const list = [
     ['AC1 is not AC10', report({ review: spec('| AC10 | t | unit | `x` |', '1'), tests: cases('<testcase name="x"/>'), sha: 'a' }), /\| AC1 \| - \| missing \|/],
@@ -107,7 +107,7 @@ function selfTest() {
   const byHand = (labels, ref = 'fix/x', rev = '', dir = '', more = []) => accept({ repo: 'o/r', number: 1, revert: rev, dir }, { one: (p) => (/issues/.test(p) ? { title: 't', body: '' } : { labels, head: { ref, sha: 'h', repo: { full_name: 'o/r' } }, base: { repo: { full_name: 'o/r' } } }), all: (p) => (/files/.test(p) ? [{ filename: 'tests/a.test.ts', additions: 9, deletions: 0, patch: "+it('x', () => {" }, ...more] : []), raw: () => '' }), flagged = [{ name: LOCAL }];
   assert.deepEqual([byHand([]), byHand(flagged), byHand(flagged, 'fix/x', path.join(repo, 'revert')), byHand(flagged, 'agent/7-x')].map((r) => r.ok), [false, true, false, false], 'local-dev lifts only the test limits, never a repeated route or a lifecycle task');
   assert.match(byHand([]).body, /\nMade by hand\? Label the pull request local-dev /, 'a red limit names the flag');
-  assert.match(byHand(flagged).body, /not enforced\nTests only: .*\nTest cases no criterion names: `x`\n/, 'local-dev still names what it lets through');
+  assert.match(byHand(flagged).body, /not enforced\nTests only: .*\nTest cases no criterion names: `x`$/, 'local-dev still names what it lets through');
   const reverted = path.join(repo, 'reverted'); mkdirSync(path.join(reverted, 'all'), { recursive: true });
   const without = (xml) => { writeFileSync(path.join(reverted, 'all/unit.xml'), xml); return byHand(flagged, 'fix/x', reverted, '', [{ filename: 'src/a.ts', additions: 1, deletions: 0 }]); };
   assert.deepEqual([without('<testcase name="suite › x"/>'), without('<testcase name="old › x"/><testcase name="new › x"><failure/></testcase>')].map((r) => [r.ok, /\nPasses without the change: `x`$/.test(r.body)]), [[true, true], [true, false]], 'local-dev names a new test that passes without the change');
@@ -121,11 +121,7 @@ function selfTest() {
   pick({ review: shots, from, to });
   assert.deepEqual(readdirSync(to), ['2.png'], 'only an e2e criterion screenshot is copied, numbered by its e2e position');
   rmSync(repo, { recursive: true, force: true });
-  assert.deepEqual(limits([{ filename: 'tests/a.test.ts', additions: 16, deletions: 69 }], spec('', '')), [], 'a trimmed test file adds no test lines');
-  assert.deepEqual(limits([{ filename: 'tests/a.test.ts', additions: 41, deletions: 0 }], spec('| AC1 | t | unit | `x` |', '1')), ['More than 40 added test lines per criterion: 41 for 1'], 'new test lines count against the criteria');
-  const e2e = spec(['| AC1 | t | e2e | `x` |', '| AC2 | t | e2e | `y` |', '| AC3 | t | e2e | `z` |'].join('\n'), '1,2,3'), grow = (additions) => limits([{ filename: 'e2e/a.spec.ts', additions, deletions: 0 }], e2e);
-  assert.deepEqual([grow(172), grow(241)], [[], ['More than 40 added test lines per criterion and 80 per e2e criterion: 241 for 3']], 'an e2e criterion may add 80 test lines');
-  assert.deepEqual(limits([{ filename: 'tests/a.test.ts', additions: 2, deletions: 3 }], ''), [], 'an edited test outside the lifecycle that grows no file adds no test lines');
+  assert.deepEqual(limits([{ filename: 'tests/a.test.ts', additions: 500, deletions: 0 }], ''), [], 'the length of a test file never fails a pull request');
   assert.ok(limits([{ filename: 'tests/a.test.ts', additions: 1, deletions: 0, patch: "-it('x', () => {\n+it('x', () => {\n+it('x', () => {" }], spec('| AC1 | t | unit | `y` |', '1')).includes('Test cases no criterion names: `x`'), 'a removed test name cancels one added name only');
   const pics = mkdtempSync(path.join(tmpdir(), 'proof-')), put = [];
   writeFileSync(path.join(pics, '1.png'), 'png');
@@ -133,7 +129,7 @@ function selfTest() {
   assert.deepEqual(put, [['PUT', 'repos/serio-ngo/lifecycle-runs/contents/proof/o/r/1-1/1.png', 'cG5n']]);
   let left = 1; const busy = { send: () => { if (left--) throw new Error('HTTP 409: is at a but expected b'); } };
   assert.deepEqual([host({ dir: pics, repo: 'o/r', run: '1-1' }, busy)[0], host({ dir: pics, repo: 'o/r', run: '1-1' }, { send: () => { throw new Error('HTTP 500'); } })[0]], [put.length && 'https://github.com/serio-ngo/lifecycle-runs/blob/main/proof/o/r/1-1/1.png?raw=true', ''], 'a conflicting archive write retries; another failure leaves that screenshot out without dropping the rest');
-  console.log(`acceptance self-test: ${list.length + 29} checks passed`);
+  console.log('acceptance self-test: pass');
 }
 
 const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(dir, e.name)) : e.name.endsWith('.xml') ? [path.join(dir, e.name)] : []);
@@ -142,18 +138,15 @@ const added = (files) => {
   const tests = files.filter((f) => LOCKED.test(f.filename) && !CONFIG.test(f.filename) && !/^\.(claude|agents)\//.test(f.filename));
   const seen = tests.flatMap((f) => String(f.patch || '').split('\n').flatMap((l) => { const m = /^([+-])\s*(?:(?:it|test)\(\s*(['"`])(.*?)\2|(?:async\s+)?def\s+(test_\w+))/.exec(l); return m ? [[m[1], m[3] ?? m[4]]] : []; }));
   const gone = seen.filter(([s]) => s === '-').map(([, c]) => c);
-  return { found: seen.filter(([s, c]) => s === '+' && !(gone.includes(c) && gone.splice(gone.indexOf(c), 1))).map(([, c]) => c), lines: tests.reduce((sum, f) => sum + Math.max(0, (f.additions || 0) - (f.deletions || 0)), 0) };
+  return seen.filter(([s, c]) => s === '+' && !(gone.includes(c) && gone.splice(gone.indexOf(c), 1))).map(([, c]) => c);
 };
 
 const limits = (files, review) => {
-  const k = specOf(review)?.ac.length || 0, named = [...mapping(review).values()], e2e = visual(review).filter(({ n }) => specOf(review)?.ac.includes(n)).length;
-  const { found, lines } = added(files);
+  const named = [...mapping(review).values()], found = added(files);
   const lost = [...new Set(found.filter((c) => !named.some((t) => t === c || t.split(' › ').at(-1) === c)))];
   return [
     ...found.length && !files.some((f) => production(f.filename)) ? ['Tests only: the pull request adds test cases and changes no production file'] : [],
     ...lost.length ? [`Test cases no criterion names: ${lost.map((c) => `\`${cell(c)}\``).join(', ')}`] : [],
-    ...found.length > k ? [`More test cases than criteria: ${found.length} for ${k}`] : [],
-    ...lines > 40 * (k + e2e) ? [`More than 40 added test lines per criterion${e2e ? ' and 80 per e2e criterion' : ''}: ${lines} for ${k}`] : [],
   ];
 };
 
@@ -164,7 +157,7 @@ export function accept({ repo, number, dir, tested, lock, link, post, revert, pr
   const read = (d) => walk(d).flatMap((file) => cases(readFileSync(file, 'utf8')));
   if (!n) {
     const local = pr.labels?.some((l) => l.name === LOCAL), over = limits(list, ''), from = list.some((f) => production(f.filename)) ? revert && path.join(revert, 'all') : dir, bare = local && from && existsSync(from) ? read(from) : [];
-    const idle = added(list).found.filter((c) => outcome(bare.map((t) => ({ ...t, name: t.name.split(/ [›>] /).at(-1) })), c) === 'passed');
+    const idle = added(list).filter((c) => outcome(bare.map((t) => ({ ...t, name: t.name.split(/ [›>] /).at(-1) })), c) === 'passed');
     if (idle.length) over.push(`Passes without the change: ${idle.map((c) => `\`${cell(c)}\``).join(', ')}`);
     const fails = [...local || !over.length ? [] : [...over, `Made by hand? Label the pull request ${LOCAL} and rerun this job: these limits are then reported, not enforced`], ...routes(repeats)];
     return { ok: !fails.length, body: [`acceptance: not a lifecycle pull request${local ? `; ${LOCAL}: test limits are reported, not enforced` : ''}`, ...local ? over : [], ...fails].join('\n') };
@@ -174,14 +167,14 @@ export function accept({ repo, number, dir, tested, lock, link, post, revert, pr
   const review = specComment(io.all(`repos/${repo}/issues/${n}/comments?per_page=100`), own)?.body;
   let xml = [];
   try { xml = walk(dir); } catch { }
-  const files = list.map((f) => f.filename), size = `+${pr.additions} −${pr.deletions} in ${pr.changed_files} files`;
+  const files = list.map((f) => f.filename);
   const dirs = !revert || !existsSync(revert) ? [] : readdirSync(revert).sort(), skip = path.join(revert || '', 'skipped');
   const skipped = dirs.includes('skipped') ? readFileSync(skip, 'utf8').split('\n').filter(Boolean) : [];
   const free = dirs.filter((d) => /^\d+$/.test(d)).filter((d) => report({ review, tests: read(path.join(revert, d)), sha: pr.head.sha }).ok).map((d) => readFileSync(path.join(revert, d, 'file'), 'utf8').trim());
   const head = xml.flatMap((file) => cases(readFileSync(file, 'utf8')));
   const without = dirs.includes('all') ? read(path.join(revert, 'all')) : files.some(production) ? undefined : head;
   const shots = Object.fromEntries(visual(review).map(({ test }, i) => [test, proof[i]]).filter(([, url]) => url));
-  const got = report({ review, tests: head, sha: pr.head.sha, lock, link, files, size, free, skipped, fails: limits(list, review), without, repeats, proof: shots });
+  const got = report({ review, tests: head, sha: pr.head.sha, lock, link, files, free, skipped, fails: limits(list, review), without, repeats, proof: shots });
   if (post) {
     const old = io.all(`repos/${repo}/issues/${number}/comments?per_page=100`).find((c) => c.user?.login === 'github-actions[bot]' && /<!-- acceptance v1 /.test(c.body || ''));
     if (old) io.send('PATCH', `repos/${repo}/issues/comments/${old.id}`, { body: got.body });

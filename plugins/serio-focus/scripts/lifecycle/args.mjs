@@ -46,7 +46,7 @@ function selfTest() {
   assert.equal(readFileSync(env, 'utf8'), `CLAUDE_ENV_FILE=${dir}/serio-shell.sh\n`, 'main points CLAUDE_ENV_FILE at the shell file');
   assert.equal(readFileSync(`${dir}/serio-shell.sh`, 'utf8'), 'unset CLAUDECODE\n', 'the shell file unsets the agent marker');
   rmSync(dir, { recursive: true, force: true });
-  console.log('args self-test: 11 checks passed');
+  console.log('args self-test: pass');
 }
 
 function main() {

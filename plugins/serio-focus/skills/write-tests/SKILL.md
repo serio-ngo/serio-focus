@@ -22,7 +22,7 @@ Write the tests for issue $ARGUMENTS. Before the first dispatch read the agent t
 | Is | The technical specification of one area: present tense, no issue number, no history. The person approves it with the tests; the coder builds to it |
 | Holds | Public boundaries with their inputs and outputs (routes, exports, elements a test locates), where each kind of data lives, commands and conventions |
 | Leaves out | Implementation behind a boundary; current content (texts, names, lists, values); behaviour a test already proves, with its examples; rules this plugin's agents already state, such as how to name or place a test |
-| Shape | Frontmatter `name` and `description` that says when to use it; at most 30 lines; one skill per area |
+| Shape | Frontmatter `name` and `description` that says when to use it; one skill per area |
 | Existing skill | Change only the lines the task makes false and add what it adds; make the lines you touch follow these rules; keep the rest |
 
 ```markdown

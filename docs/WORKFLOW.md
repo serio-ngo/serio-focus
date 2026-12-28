@@ -46,7 +46,7 @@ Runs share no memory. They hand off through comments on the task, written and re
 | Log line `**needs-human**: <reason>` and the label | `publish.mjs` (a run that failed or pushed nothing; `pr-loop` parks the pull request with `pr-loop does not start again on head <sha>.`, a line the log keeps; the log also keeps parks of `write-tests` and the notes of `write-tests` runs that stopped at no cost), `route.mjs` (a third red CI, a third tests run; a tests run whose note says `turns=0` or `turns=1` and `usd=0` stopped before any work and does not count) | Status log | `brief.mjs`; `route.mjs` (no `pr-loop` on that head); the person |
 | `<!-- fix-ci v1 run=… attempt=… sha=… -->` | `route.mjs` | Pull request | `route.mjs` (duplicate events) |
 | `<!-- write-tests v1 spec=… -->`: the spec hash at the run's start | `publish.mjs`, when a `write-tests` run pushed | Issue | `route.mjs` (spec changed since the last tests run; with the `write-tests` parks, tests runs so far) |
-| `<!-- acceptance v1 sha=… -->`: one row per criterion, size, changed gate files, and the lines for passing without the change, tests only, unnamed or surplus test cases, oversized tests and repeated routes | `acceptance.mjs`, replaced on every push | Pull request | `brief.mjs`; the person |
+| `<!-- acceptance v1 sha=… -->`: one row per criterion, changed gate files, and the lines for passing without the change, tests only, unnamed test cases and repeated routes | `acceptance.mjs`, replaced on every push | Pull request | `brief.mjs`; the person |
 | A review starting with `tests-ok` | A code owner | Pull request | `lock.mjs`, `route.mjs`, `brief.mjs` |
 | The commits of a run as a bundle, the branch name and `.lifecycle/pr.md` | The agent job, after the model session ends | Run artifact `commits`, kept 1 day | `push.mjs` |
 | `all/` (every changed production file reverted), one folder per changed production file: its path and the JUnit results of the tests run with that file reverted; `routes.json` | The gate's test job, on a ready pull request (`acceptance.mjs --revert`) | Run artifact `revert` | `acceptance.mjs`: "Changes no test needs", "Routes in two or more files" (fails) |
@@ -79,7 +79,6 @@ Runs share no memory. They hand off through comments on the task, written and re
 | Runs per repository | 1, the rest queue | `concurrency` of the caller workflow |
 | Turns and minutes per stage | `spec-review` 40, 10 · `write-tests` 80, 20 · `deliver` 160, 40 · `pr-loop` 60, 15; twice that for a review of more than 4 criteria | `route.mjs` `CAPS` |
 | Criteria per task | 8, one whole feature; each an assertion `Given …, When …, Then …` | `spec-review.schema.json` |
-| Added test lines | 40 per criterion, 80 per e2e criterion | `acceptance.mjs` |
 | Tests in a pull request without a task | None; with the label `local-dev` reported, not enforced (never on `agent/<N>-…`), with each new test that passes without the change named | `acceptance.mjs` |
 | Fix runs per pull request | 2 red CI runs, then `needs-human` | `route.mjs` |
 | Tests runs per task | 2, pushed or parked, then `needs-human` with one decision | `route.mjs` |

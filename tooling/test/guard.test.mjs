@@ -284,7 +284,7 @@ it('acceptance reports on the commit the tests ran on', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'accept-'));
   boxes.push(dir);
   writeFileSync(path.join(dir, 'unit.xml'), xml);
-  const own = { tests: cases(xml), files: ['src/sum.mjs'], size: '+3 −1 in 1 files', lock: 'locked', link: '' };
+  const own = { tests: cases(xml), files: ['src/sum.mjs'], lock: 'locked', link: '' };
   const want = (sha) => report({ review: review.body, sha, ...own }).body;
   const run = async (head, sha, comments = []) => {
     const sent = [];
@@ -951,7 +951,7 @@ it('acceptance fails a criterion whose test passes with every production change 
   const red = await accept({ repo: 'o/r', number: 9, dir, tested: '', lock: '', link: '', post: false, revert: root }, only(false));
   assert.ok(!red.body.includes('Passes without the change'), red.body);
 });
-it('acceptance fails added test cases without product code, without a criterion or beyond the criteria count and size', async () => {
+it('acceptance fails added test cases without product code or without a criterion, whatever their length', async () => {
   const { accept } = await import(new URL('../../plugins/serio-focus/scripts/lifecycle/acceptance.mjs', import.meta.url));
   const { comment } = await import(PUBLISH);
   const bot = { login: 'github-actions[bot]', type: 'Bot' }, own = { full_name: 'o/r' };
@@ -967,25 +967,21 @@ it('acceptance fails added test cases without product code, without a criterion 
   const src = { filename: 'src/a.mjs', additions: 1, patch: '+x();' };
   const adds = "+it('adds', () => {});", divides = "+it('divides', () => {});", subtracts = "+test('subtracts', () => {});";
   const got = await run('agent/7-sum', test(81, adds, divides));
-  for (const line of ['Tests only: the pull request adds test cases and changes no production file', 'Test cases no criterion names: `divides`', 'More than 40 added test lines per criterion: 81 for 2']) assert.ok(got.lines.includes(line), got.body);
-  assert.ok(!got.body.includes('More test cases than criteria'), got.body);
-  assert.ok((await run('agent/7-sum', test(81, adds, divides, subtracts))).lines.includes('More test cases than criteria: 3 for 2'));
-  const fine = await run('agent/7-sum', src, test(40, adds));
-  assert.ok(!/Tests only|no criterion names|More test cases|More than 40/.test(fine.body), fine.body);
+  for (const line of ['Tests only: the pull request adds test cases and changes no production file', 'Test cases no criterion names: `divides`']) assert.ok(got.lines.includes(line), got.body);
+  const fine = await run('agent/7-sum', src, test(500, adds, subtracts));
+  assert.ok(!/Tests only|no criterion names|500/.test(fine.body), fine.body);
   const free = await run('fix/x', src, test(1, adds));
   assert.equal(free.ok, false);
-  for (const line of ['acceptance: not a lifecycle pull request', 'Test cases no criterion names: `adds`', 'More test cases than criteria: 1 for 0', 'More than 40 added test lines per criterion: 1 for 0']) assert.ok(free.lines.includes(line), free.body);
+  for (const line of ['acceptance: not a lifecycle pull request', 'Test cases no criterion names: `adds`']) assert.ok(free.lines.includes(line), free.body);
   assert.deepEqual(free.sent, []);
   const plain = await run('fix/x', src);
   assert.equal(plain.ok, true);
-  assert.ok(!/no criterion names|More test cases|More than 40/.test(plain.body), plain.body);
+  assert.ok(!plain.body.includes('no criterion names'), plain.body);
   const old = "-it('divides', () => {", file = (filename, patch, deletions = 0) => ({ filename, additions: patch.length - deletions, deletions, patch: patch.join('\n') });
   const rewrap = await run('agent/7-sum', src, file('tests/a.test.ts', [old, "+it('divides',", '+() => {'], 1));
-  assert.ok(!/no criterion names|More test cases/.test(rewrap.body), rewrap.body);
+  assert.ok(!rewrap.body.includes('no criterion names'), rewrap.body);
   const moved = await run('agent/7-sum', src, file('tests/a.test.ts', [old], 1), file('tests/b.test.ts', [divides]));
   assert.ok(!moved.body.includes('no criterion names'), moved.body);
-  const grown = await run('agent/7-sum', src, file('tests/a.test.ts', [...Array(100).fill('+x();'), ...Array(80).fill('-y();')], 80));
-  assert.ok(!grown.body.includes('More than 40'), grown.body);
 });
 it('the spec review comment names fewer e2e criteria than the spec labels', async () => {
   const { comment } = await import(PUBLISH);

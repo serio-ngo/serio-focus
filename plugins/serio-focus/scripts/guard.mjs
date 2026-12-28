@@ -130,7 +130,7 @@ function selfTest() {
   assert.equal(run('Bash', { command: `gh issue create -b "${said}"` }), undefined);
   process.env.GITHUB_ACTIONS = ci ?? '';
   rmSync(box, { recursive: true, force: true });
-  console.log(`guard self-test: ${denied.length + allowed.length + 7} checks passed`);
+  console.log('guard self-test: pass');
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv.includes('--self-test')) {

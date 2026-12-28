@@ -87,7 +87,7 @@ function selfTest() {
     const got = trace(file);
     assert.deepEqual([got.errors, got.denied], [[], [{ tool: 'Bash', input: JSON.stringify(ls) }]], 'a refusal listed in permission_denials is a denial, not an error');
   } finally { rmSync(dir, { recursive: true, force: true }); }
-  console.log('trace self-test: 1 check passed');
+  console.log('trace self-test: pass');
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) process.argv.includes('--self-test') ? selfTest() : console.log(JSON.stringify(trace(process.argv[2])));

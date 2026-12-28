@@ -135,7 +135,7 @@ function selfTest() {
   assert.equal(gate(c, {}).ok, false);
   assert.equal(gate({ ...c, tests: [{ name: 'x' }] }, t).ok, false);
   assert.deepEqual(publicRecord({ stage: 's', token: 't' }), { stage: 's' });
-  console.log('solo self-test: 15 checks passed');
+  console.log('solo self-test: pass');
 }
 
 function main() {

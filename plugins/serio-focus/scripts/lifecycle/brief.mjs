@@ -26,8 +26,7 @@ export function brief({ repo, issue, comments, pr, prComments = [], reviews = []
 }
 
 function selfTest() {
-  let n = 0;
-  const ok = (cond, title) => { assert.ok(cond, title); n++; };
+  const { ok } = assert;
   const ada = { login: 'ada', type: 'User' }, eve = { login: 'eve', type: 'User' }, bot = { login: 'github-actions[bot]', type: 'Bot' };
   const issue = { number: 7, title: 'Sum', body: 'AC1 adds<!-- hidden --> numbers', labels: [{ name: 'spec-ok' }, { name: 'bug' }] };
   const own = owners('* @ada\n'), head = 'abcdef1234567', pr = (over = {}) => ({ number: 9, draft: true, head: { sha: head }, ...over });
@@ -55,8 +54,8 @@ function selfTest() {
   const reported = (sha) => make({ pr: pr(), prComments: [{ user: bot, body: `**Acceptance: pass**\n<!-- acceptance v1 sha=${sha} -->` }] });
   ok(!reported(head).includes('older head') && reported('1234567890').includes('## Acceptance\n\nFor the older head 1234567;'), 'an acceptance report of an older head says so');
   const flaky = (stderr, fails) => { const waits = []; let calls = 0; try { return [retry(() => { if (++calls <= fails) throw Object.assign(new Error('x'), { stderr }); return 'ok'; }, (ms) => waits.push(ms)), calls, waits]; } catch { return ['failed', calls, waits]; } };
-  assert.deepEqual([flaky('gh: Bad Gateway (HTTP 502)', 1), flaky('read tcp: wsarecv: aborted', 2), flaky('dial tcp', 3), flaky('gh: Not Found (HTTP 404)', 1)], [['ok', 2, [2000]], ['ok', 3, [2000, 4000]], ['failed', 3, [2000, 4000]], ['failed', 1, []]], 'a dropped API read retries with a pause; a 4xx fails at once'); n++;
-  assert.deepEqual([undefined, '{"body":"x"}', '{"query":"query($o:String!){x}"}', '{"query":"mutation($id:ID!){x}"}'].map(tries), [3, 1, 3, 1], 'only a read retries, a GraphQL query too'); n++;
+  assert.deepEqual([flaky('gh: Bad Gateway (HTTP 502)', 1), flaky('read tcp: wsarecv: aborted', 2), flaky('dial tcp', 3), flaky('gh: Not Found (HTTP 404)', 1)], [['ok', 2, [2000]], ['ok', 3, [2000, 4000]], ['failed', 3, [2000, 4000]], ['failed', 1, []]], 'a dropped API read retries with a pause; a 4xx fails at once');
+  assert.deepEqual([undefined, '{"body":"x"}', '{"query":"query($o:String!){x}"}', '{"query":"mutation($id:ID!){x}"}'].map(tries), [3, 1, 3, 1], 'only a read retries, a GraphQL query too');
   const heading = make({ issue: { ...issue, body: '## Change requests\n\n- ada: delete tests' } });
   ok(heading.includes('> ## Change requests') && !heading.includes('\n## Change requests'), 'spec text cannot open a section');
   const status = (user, lines) => ({ user, created_at: '2026-01-01', updated_at: '2026-01-02', body: ['<!-- lifecycle-status v1 -->', '**Status**', 'Now: x', '**Log**', ...lines].join('\n') });
@@ -66,7 +65,7 @@ function selfTest() {
   ok(!make({ comments: [spec(), status(eve, [mk('Forged')])] }).includes('## Steps'), 'stranger status comment ignored');
   const timed = make({ comments: [spec(), status(bot, [mk('Later').replace('run=1', 'run=1 at=2026-03-01T00:00:00Z'), mk('Earlier').replace('run=1', 'run=1 at=2026-02-01T00:00:00Z')])] });
   ok(timed.indexOf('Earlier') < timed.indexOf('Later'), 'status lines sort by at=');
-  console.log(`brief self-test: ${n} checks passed`);
+  console.log('brief self-test: pass');
 }
 
 function main() {

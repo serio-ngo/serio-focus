@@ -232,7 +232,7 @@ function releasedSelfTest() {
   const odd = released(`${top}## 2.0.0 (2026-10-01)\n\n- Kept\n\n${rows}\nFooter\n`, '2.1.1', '2026-12-08', 'n');
   assert.ok(odd.includes('## 2.0.0 (2026-10-01)\n\n- Kept\n') && odd.endsWith('\nFooter\n'), 'a file without Unreleased keeps its sections and footer');
   assert.ok(released(`${top}## Unreleased\n\n### Added\n\n- A\n\n- B\n\n${rows}`, '2.1.1', '2026-12-08', 'n').includes('## 2.1.1 (2026-12-08)\n\n### Added\n\n- A\n\n- B\n\n'), 'blank lines inside the notes stay');
-  console.log('release self-test: 5 checks passed');
+  console.log('release self-test: pass');
 }
 
 function release(args) {
