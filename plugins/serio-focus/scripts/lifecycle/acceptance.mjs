@@ -123,6 +123,7 @@ function selfTest() {
   rmSync(repo, { recursive: true, force: true });
   assert.deepEqual(limits([{ filename: 'tests/a.test.ts', additions: 500, deletions: 0 }], ''), [], 'the length of a test file never fails a pull request');
   assert.ok(limits([{ filename: 'tests/a.test.ts', additions: 1, deletions: 0, patch: "-it('x', () => {\n+it('x', () => {\n+it('x', () => {" }], spec('| AC1 | t | unit | `y` |', '1')).includes('Test cases no criterion names: `x`'), 'a removed test name cancels one added name only');
+  assert.deepEqual(['x', 'y'].map((test) => limits([{ filename: 'tests/a.test.ts', patch: "+it('x', () => {\n+it('x', () => {" }, { filename: 'src/a.ts' }], spec(`| AC1 | t | unit | \`a › x\` |\n| AC2 | t | unit | \`b › ${test}\` |`, '1,2'))), [[], ['Test cases no criterion names: `x`']], 'each criterion covers one added case of its name');
   const pics = mkdtempSync(path.join(tmpdir(), 'proof-')), put = [];
   writeFileSync(path.join(pics, '1.png'), 'png');
   assert.deepEqual(host({ dir: pics, repo: 'o/r', run: '1-1' }, { send: (m, p, b) => put.push([m, p, b.content]) }), ['https://github.com/serio-ngo/lifecycle-runs/blob/main/proof/o/r/1-1/1.png?raw=true', '', '', ''], 'each picked screenshot is committed to the archive and embedded from there');
@@ -143,7 +144,7 @@ const added = (files) => {
 
 const limits = (files, review) => {
   const named = [...mapping(review).values()], found = added(files);
-  const lost = [...new Set(found.filter((c) => !named.some((t) => t === c || t.split(' › ').at(-1) === c)))];
+  const lost = [...new Set(found.filter((c) => { const i = named.findIndex((t) => t === c || t.split(' › ').at(-1) === c); return i < 0 || !named.splice(i, 1); }))];
   return [
     ...found.length && !files.some((f) => production(f.filename)) ? ['Tests only: the pull request adds test cases and changes no production file'] : [],
     ...lost.length ? [`Test cases no criterion names: ${lost.map((c) => `\`${cell(c)}\``).join(', ')}`] : [],
