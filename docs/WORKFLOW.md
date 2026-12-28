@@ -65,7 +65,7 @@ Runs share no memory. They hand off through comments on the task, written and re
 - One status comment per issue is edited in place: step, result, next action, log.
 - A code owner's `spec-ok` without a ready review of the current text accepts the latest reviewed criteria (a missing review, or a latest review without criteria, stops it): `route.mjs` posts them as a ready review pinned to the current text, with a line naming the owner, and logs the bypass. No reviewed criteria: nothing starts.
 - `tests-ok` as an issue label answers with the exact action to take.
-- A finished result is kept whatever the turn count; the turn caps (40, 80, 160, 60) only stop a runaway.
+- A finished result is kept whatever the turn count; the turn caps only stop a runaway.
 - One schema file holds the spec-review limits; long text is shortened, not dropped.
 - Spec review never asks consent for content the issue supplies.
 - A label that routes to no stage starts no runner.
@@ -77,9 +77,9 @@ Runs share no memory. They hand off through comments on the task, written and re
 | Cap | Value | Set in |
 |---|---|---|
 | Runs per repository | 1, the rest queue | `concurrency` of the caller workflow |
-| Turns and minutes per stage | `spec-review` 40, 10 · `write-tests` 80, 20 · `deliver` 160, 40 · `pr-loop` 60, 15; twice that for a review of more than 4 criteria | `route.mjs` `CAPS` |
+| Turns and minutes per stage | One pair per stage, doubled for a large review | `route.mjs` `CAPS`, `caps` |
 | Criteria per task | 8, one whole feature; each an assertion `Given …, When …, Then …` | `spec-review.schema.json` |
-| Tests in a pull request without a task | None; with the label `local-dev` reported, not enforced (never on `agent/<N>-…`), with each new test that passes without the change named | `acceptance.mjs` |
+| Test cases added in a pull request without a task | None; with the label `local-dev` reported, not enforced (never on `agent/<N>-…`), with each new test that passes without the change named | `acceptance.mjs` |
 | Fix runs per pull request | 2 red CI runs, then `needs-human` | `route.mjs` |
 | Tests runs per task | 2, pushed or parked, then `needs-human` with one decision | `route.mjs` |
 | Agents at once; agents starting agents | 4; none | `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`, `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` in `lifecycle-agent.yml`; in your own settings for sessions by hand |

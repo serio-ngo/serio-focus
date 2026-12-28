@@ -4,7 +4,7 @@
 
 ## Unreleased
 
-- Nothing counts lines, files, tests, pages or runs any more: the acceptance report has no size, no limit on test lines and no comparison of test cases with criteria, the agents report no added and removed lines, the self-tests print `pass`, and the line limits on plugin files, skills and improvement branches are gone. The session card, the coder and the reviewer keep hand-written counts out of documents, changelogs, config and checks (owner, 28 December 2026).
+- Nothing counts lines, files, tests, pages or runs any more: the acceptance report has no size, no limit on test lines or on the number of test cases, the agents report no added and removed lines, the self-tests print `pass`, and the line limits on plugin files, skills and improvement branches are gone. The session card, the coder and the reviewer keep hand-written counts of the repository out of documents, changelogs, config and checks (owner, 28 December 2026).
 - The label `local-dev` marks a pull request developed by hand outside a lifecycle task: the gate reports the test limits instead of failing on them, a repeated route still fails, and an `agent/<N>-…` task ignores the label (21 December 2026).
 - The lifecycle has two paths: a change to login, permissions, payments, personal data, deletion of data, a migration, `.github/` or a gate script runs as a task with `spec-ok` and `tests-ok`; every other change takes the short path, one attended `deliver` run and the merge (owner, 22 December 2026).
 - With `local-dev` the gate also names each new test that passes with the production change reverted, or with no production change at all, so a hand-made pull request shows whether its tests prove anything.
