@@ -47,7 +47,7 @@ Fixes #N
 | Card | Value |
 |---|---|
 | Spec | <issue title>; criteria AC1…ACn, or `none; review checks`; without a task, `short path` or the owner's order for this change |
-| Change | what a user or caller gets, in short |
+| Change | at most 3 lines |
 | Review | fresh-context reviewer `ready` for <head SHA> |
 | Checks | each review check: `holds` or `off` against its `like` reference |
 | Visual | step 6b lines, or `no preview` |

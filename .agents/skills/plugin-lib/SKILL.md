@@ -1,6 +1,6 @@
 ---
 name: plugin-lib
-description: Use when editing plugins/serio-focus/scripts/lib/ (runtime.mjs, lifecycle.mjs), the shared helpers of hooks and lifecycle scripts. Covers exports and the version reader.
+description: Use when editing plugins/serio-focus/scripts/lib/ (runtime.mjs, lifecycle.mjs), the shared helpers of hooks and lifecycle scripts. Covers exports, the version reader and size limits.
 ---
 
 ## runtime.mjs exports

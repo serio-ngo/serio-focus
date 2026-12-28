@@ -31,7 +31,7 @@
 | `npm run setup -- --host claude` | Register the local marketplace and install through native Claude commands |
 | `npm run install:plugin -- --host codex` | Install this checkout through the native host CLI; restart to load |
 | `npm run upkeep` | regenerate the plugin files |
-| `npm run upkeep:check` | Fail when generation changes saved artifacts; allow unrelated existing diffs |
+| `npm run upkeep:check` | Fail when generation changes saved artifacts or a file in `plugins/` is over its line limit; allow unrelated existing diffs |
 | `npm run verify` | The checks to run before a push; workflow and Markdown lint run in CI only |
 
 ## Tests
