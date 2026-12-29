@@ -220,7 +220,7 @@ function selfTest() {
     status('o/r', 7, { now: 'x', line: note('Wrote it.', 'deliver', 99, stats, '2026-01-02T03:04:05Z') }, { all: () => [{ ...old, body: old.body.replace(at(0), first) }], send: (...a) => sent.push(a), raw: () => '' });
     assert.equal(sent[0][2].body.includes(first), kept, first);
   }
-  console.log(`publish self-test: ${bad.length + 50 + keeps.length} checks passed`);
+  console.log('publish self-test: pass');
 }
 
 const unlabel = (repo, numbers, io) => { for (const n of numbers) try { io.send('DELETE', `repos/${repo}/issues/${n}/labels/needs-human`, {}); } catch { } };

@@ -153,7 +153,7 @@ function selfTest() {
   const listed = { all: () => [{ repositories: [{ full_name: 'o/a', name: 'a' }, { full_name: 'o/b', name: 'b', archived: true }, { full_name: 'o/s', name: 's' }] }] };
   assert.throws(() => targets({ ALL: 'true', CROSS_TOKEN: '' }, listed, [], 'o/ops'), /needs CROSS_TOKEN/, 'an all-repository sweep without the App token fails instead of sweeping only its own repository');
   assert.deepEqual([targets({ ALL: 'true', CROSS_TOKEN: 't' }, listed, ['s'], 'o/ops'), targets({}, listed, [], 'o/ops')], [['o/a'], ['o/ops']], 'an all-repository sweep lists the App\'s live repositories minus skipped ones; otherwise only its own');
-  console.log(`ready self-test: ${cases.length + 16} checks passed`);
+  console.log('ready self-test: pass');
 }
 
 export function targets(env, cross, skip, here) {

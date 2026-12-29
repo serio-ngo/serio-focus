@@ -73,7 +73,7 @@ function selfTest() {
   assert.equal(closes('Card\n```\nFixes o/ops#1\n```', 'Fixes o/ops#1'), 'Card\n```\nFixes o/ops#1\n```\nFixes o/ops#1', 'a fenced example in the body is no closer');
   assert.equal(closes('Card\n    Fixes o/ops#1', 'Fixes o/ops#1\n    Fixes o/ops#2\n\tFixes o/ops#3'), 'Card\n    Fixes o/ops#1\nFixes o/ops#1', 'an indented code line is no closer, in the body or the task');
   assert.equal(closes('Fixes #7', '```\n```js\nFixes o/ops#2\n```\nFixes o/ops#1'), 'Fixes #7\nFixes o/ops#1', 'a fence closes only on a bare fence line');
-  console.log('push self-test: 25 checks passed');
+  console.log('push self-test: pass');
 }
 
 const FINAL = '@codex review';

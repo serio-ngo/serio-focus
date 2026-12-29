@@ -36,7 +36,7 @@ const outcome = (tests, name) => {
   return !mine.length ? 'missing' : mine.find((t) => t.result !== 'passed')?.result || 'passed';
 };
 
-export function report({ review = '', tests, sha, lock = '', link = '', files = [], size = '', free = [], skipped = [], fails = [], without, repeats = [], proof = {} }) {
+export function report({ review = '', tests, sha, lock = '', link = '', files = [], free = [], skipped = [], fails = [], without, repeats = [], proof = {} }) {
   const spec = specOf(review), ac = spec?.ac || [], map = mapping(review);
   const rows = ac.map((n) => ({ n, name: map.get(n) ? cell(map.get(n)) : '-', result: outcome(tests, map.get(n)) }));
   const kept = without ? ac.filter((n) => outcome(without, map.get(n)) === 'passed') : [];
@@ -49,7 +49,7 @@ export function report({ review = '', tests, sha, lock = '', link = '', files = 
     ...rows.map((r) => `| AC${r.n} | ${r.name} | ${r.result} |`),
     ...notes.flatMap((l) => ['', l]),
     ...(shots.length ? ['', `Visual proof: ${shots.join(', ')}`] : []),
-    ...(size || files.length ? ['', `Changed: ${size} · gate files: ${files.filter((f) => GATE.test(f)).map((f) => `\`${cell(f)}\``).join(', ') || 'none'}`] : []),
+    ...(files.length ? ['', `Gate files changed: ${files.filter((f) => GATE.test(f)).map((f) => `\`${cell(f)}\``).join(', ') || 'none'}`] : []),
     ...(free.length ? ['', `Changes no test needs: ${free.map((f) => `\`${cell(f)}\``).join(', ')}`] : []),
     ...(skipped.length ? ['', `Not reverted in time: ${skipped.map((f) => `\`${cell(f)}\``).join(', ')}`] : []),
     ...(link ? ['', `Run and e2e traces: ${link}`] : []), '', `<!-- acceptance v1 sha=${sha} -->`,
@@ -62,9 +62,9 @@ function selfTest() {
   const junit = '<testsuites><testsuite><testcase name="sum adds two numbers" time="0.1"/><testcase name="Add shows 2 =&gt; &quot;5&quot;" classname="e2e"><system-out>x</system-out></testcase></testsuite></testsuites>';
   const review = spec('| AC1 | Given 2 \\| 3, When x | unit | `sum adds two numbers` |\n| AC2 | Given a | e2e | `Add shows 2 => "5"` |', '1,2');
   const pass = report({ review, tests: cases(junit), sha: 'abcdef123456' });
-  assert.equal(pass.ok, true); assert.match(pass.body, /\| AC1 \| sum adds two numbers \| passed \|\n\| AC2 \| Add shows 2 = {2}"5" \| passed \|/);  const changed = (files) => report({ review, tests: cases(junit), sha: 'abcdef1', size: '+3 −1 in 2 files', files }).body;
-  assert.match(changed(['src/a.mjs', '.github/workflows/ci.yml', 'scripts/x.sh']), /\nChanged: \+3 −1 in 2 files · gate files: `\.github\/workflows\/ci\.yml`, `scripts\/x\.sh`\n/);
-  assert.match(changed(['CODEOWNERS', '.eslintrc.json', '.husky/pre-commit', 'tsconfig.json', 'yarn.lock']), /gate files: `CODEOWNERS`, `\.eslintrc\.json`, `\.husky\/pre-commit`, `tsconfig\.json`, `yarn\.lock`\n/);
+  assert.equal(pass.ok, true); assert.match(pass.body, /\| AC1 \| sum adds two numbers \| passed \|\n\| AC2 \| Add shows 2 = {2}"5" \| passed \|/);  const changed = (files) => report({ review, tests: cases(junit), sha: 'abcdef1', files }).body;
+  assert.match(changed(['src/a.mjs', '.github/workflows/ci.yml', 'scripts/x.sh']), /\nGate files changed: `\.github\/workflows\/ci\.yml`, `scripts\/x\.sh`\n/);
+  assert.match(changed(['CODEOWNERS', '.eslintrc.json', '.husky/pre-commit', 'tsconfig.json', 'yarn.lock']), /Gate files changed: `CODEOWNERS`, `\.eslintrc\.json`, `\.husky\/pre-commit`, `tsconfig\.json`, `yarn\.lock`\n/);
   assert.doesNotMatch(changed(['scripts/x\n| AC1 | forged | passed |']), /\n\| AC1 \| forged/);
   const list = [
     ['AC1 is not AC10', report({ review: spec('| AC10 | t | unit | `x` |', '1'), tests: cases('<testcase name="x"/>'), sha: 'a' }), /\| AC1 \| - \| missing \|/],
@@ -133,7 +133,7 @@ function selfTest() {
   assert.deepEqual(put, [['PUT', 'repos/serio-ngo/lifecycle-runs/contents/proof/o/r/1-1/1.png', 'cG5n']]);
   let left = 1; const busy = { send: () => { if (left--) throw new Error('HTTP 409: is at a but expected b'); } };
   assert.deepEqual([host({ dir: pics, repo: 'o/r', run: '1-1' }, busy)[0], host({ dir: pics, repo: 'o/r', run: '1-1' }, { send: () => { throw new Error('HTTP 500'); } })[0]], [put.length && 'https://github.com/serio-ngo/lifecycle-runs/blob/main/proof/o/r/1-1/1.png?raw=true', ''], 'a conflicting archive write retries; another failure leaves that screenshot out without dropping the rest');
-  console.log(`acceptance self-test: ${list.length + 29} checks passed`);
+  console.log('acceptance self-test: pass');
 }
 
 const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(dir, e.name)) : e.name.endsWith('.xml') ? [path.join(dir, e.name)] : []);
@@ -174,14 +174,14 @@ export function accept({ repo, number, dir, tested, lock, link, post, revert, pr
   const review = specComment(io.all(`repos/${repo}/issues/${n}/comments?per_page=100`), own)?.body;
   let xml = [];
   try { xml = walk(dir); } catch { }
-  const files = list.map((f) => f.filename), size = `+${pr.additions} −${pr.deletions} in ${pr.changed_files} files`;
+  const files = list.map((f) => f.filename);
   const dirs = !revert || !existsSync(revert) ? [] : readdirSync(revert).sort(), skip = path.join(revert || '', 'skipped');
   const skipped = dirs.includes('skipped') ? readFileSync(skip, 'utf8').split('\n').filter(Boolean) : [];
   const free = dirs.filter((d) => /^\d+$/.test(d)).filter((d) => report({ review, tests: read(path.join(revert, d)), sha: pr.head.sha }).ok).map((d) => readFileSync(path.join(revert, d, 'file'), 'utf8').trim());
   const head = xml.flatMap((file) => cases(readFileSync(file, 'utf8')));
   const without = dirs.includes('all') ? read(path.join(revert, 'all')) : files.some(production) ? undefined : head;
   const shots = Object.fromEntries(visual(review).map(({ test }, i) => [test, proof[i]]).filter(([, url]) => url));
-  const got = report({ review, tests: head, sha: pr.head.sha, lock, link, files, size, free, skipped, fails: limits(list, review), without, repeats, proof: shots });
+  const got = report({ review, tests: head, sha: pr.head.sha, lock, link, files, free, skipped, fails: limits(list, review), without, repeats, proof: shots });
   if (post) {
     const old = io.all(`repos/${repo}/issues/${number}/comments?per_page=100`).find((c) => c.user?.login === 'github-actions[bot]' && /<!-- acceptance v1 /.test(c.body || ''));
     if (old) io.send('PATCH', `repos/${repo}/issues/comments/${old.id}`, { body: got.body });

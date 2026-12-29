@@ -154,6 +154,8 @@ function upkeep(args = {}) {
   row('formatted', `${touched} file(s)`);
   const changed = [...pending].filter(([file, text]) => !existsSync(path.join(REPO, file)) || readFileSync(path.join(REPO, file), 'utf8') !== text);
   if (args.check && changed.length) { report(); fail(`generated artefacts are stale: ${changed.map(([file]) => file).join(', ')}`); }
+  const long = walk(path.join(REPO, 'plugins'), 'plugins').filter((file) => readFileSync(path.join(REPO, file), 'utf8').replace(/\r?\n$/, '').split('\n').length > 300);
+  if (args.check && long.length) { report(); fail(`more than 300 lines: ${long.join(', ')}`); }
   for (const [file, text] of changed) {
     mkdirSync(path.dirname(path.join(REPO, file)), { recursive: true });
     writeFileSync(path.join(REPO, file), text, 'utf8');
@@ -232,7 +234,7 @@ function releasedSelfTest() {
   const odd = released(`${top}## 2.0.0 (2026-10-01)\n\n- Kept\n\n${rows}\nFooter\n`, '2.1.1', '2026-12-08', 'n');
   assert.ok(odd.includes('## 2.0.0 (2026-10-01)\n\n- Kept\n') && odd.endsWith('\nFooter\n'), 'a file without Unreleased keeps its sections and footer');
   assert.ok(released(`${top}## Unreleased\n\n### Added\n\n- A\n\n- B\n\n${rows}`, '2.1.1', '2026-12-08', 'n').includes('## 2.1.1 (2026-12-08)\n\n### Added\n\n- A\n\n- B\n\n'), 'blank lines inside the notes stay');
-  console.log('release self-test: 5 checks passed');
+  console.log('release self-test: pass');
 }
 
 function release(args) {

@@ -55,7 +55,7 @@ function selfTest() {
     const got = check({ ...base, ...over });
     assert.equal(got.ok, ok, title); assert.match(got.note, note, title);
   }
-  console.log(`lock self-test: ${cases.length} checks passed`);
+  console.log('lock self-test: pass');
 }
 
 export function load(repo, number, io = { one, all, raw }) {

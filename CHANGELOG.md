@@ -4,10 +4,11 @@
 
 ## Unreleased
 
-- The label `local-dev` marks a pull request developed by hand outside a lifecycle task: the gate reports the test limits instead of failing on them, a repeated route still fails, and an `agent/<N>-…` task ignores the label; 248 of 653 gate runs outside tasks were red only on these limits, 212 of them with green tests (21 December 2026).
+- Agents write no counts of the repository's lines, files, tests, pages or runs into documents, changelogs, logs and pull requests, and no expected total of them, such as a sitemap's page count, into a script, config or test: the architect and the coder report no added and removed lines, the acceptance report has no size, and the self-tests print `pass` instead of a total raised by hand. Every limit stays, and `npm run upkeep:check` now fails when a file in `plugins/` has more than 300 lines (owner, 28 December 2026).
+- The label `local-dev` marks a pull request developed by hand outside a lifecycle task: the gate reports the test limits instead of failing on them, a repeated route still fails, and an `agent/<N>-…` task ignores the label (21 December 2026).
 - The lifecycle has two paths: a change to login, permissions, payments, personal data, deletion of data, a migration, `.github/` or a gate script runs as a task with `spec-ok` and `tests-ok`; every other change takes the short path, one attended `deliver` run and the merge (owner, 22 December 2026).
 - With `local-dev` the gate also names each new test that passes with the production change reverted, or with no production change at all, so a hand-made pull request shows whether its tests prove anything.
-- Only a push cancels the `tests` job of the gate still running for an older head of the same pull request, and a cancelled gate archives nothing: 596 of 866 archived gate runs tested a head a later push replaced (serio-focus#174).
+- Only a push cancels the `tests` job of the gate still running for an older head of the same pull request, and a cancelled gate archives nothing (serio-focus#174).
 - A dropped GitHub API read retries twice, after 2 and 4 seconds, also on `wsarecv`, 502, 503 and 504; a write and a 4xx never retry.
 - The brief says when the acceptance report it shows is from an older head.
 - The guard no longer scans a command whose only `gh` calls read (`view`, `list`, `status`, `diff`, `checks`, `watch`, `search`) for chat words (part of serio-focus#180).
@@ -17,7 +18,7 @@
 - A spec review criterion is the assertion its test makes, `Given …, When …, Then <observable> <exact value>`: the schema holds the pattern and publish refuses a Then with works, properly, correctly, as expected, should or etc. (owner, 14 December 2026).
 - A task is one whole feature of up to 8 criteria; a run of more than 4 criteria gets twice the turns and minutes, and deliver always plans a feature into parallel tasks (owner, 14 December 2026).
 - A review check names `like`, the `file:line` or exact owner text its change is compared with; a task of review checks only gets no tests run: a code owner's `spec-ok` starts `deliver`, which opens a ready pull request, the lock passes without `tests-ok` and acceptance fails any added test case (owner, 14 December 2026).
-- An e2e criterion may add 80 test lines, a unit criterion 40 (meme-protocol PR 53 failed only on 172 lines for 3 e2e criteria).
+- An e2e criterion may add 80 test lines, a unit criterion 40 (meme-protocol PR 53).
 - write-tests runs the e2e command only when it added or changed an e2e test file, so a task that only deletes e2e files no longer runs the whole suite (Codex finding on PR 178).
 - `ready.mjs` and `lifecycle-ready.yml` label each pull request that is ready to merge, and the issues it closes, `ready-to-merge`, take the label off when that stops, and close the original of an issue a member opened whose body says `Moved from <owner>/<repo>#<N>`; every agent run runs it, and on a review event a pull request that is not yet clean only loses labels (owner, 14 December 2026).
 - improve starts one model run at a time per seat, since parallel runs share one usage limit (meme-protocol #50 and #51, 13 December).
@@ -38,7 +39,7 @@
 - The suite no longer fails on the size of the startup card (1950 characters) or of an agent or skill description (300 characters) (owner, 29 November 2026).
 - A local session runs every step itself until the result is verified and ends its turn only while a run it watches is going, at a gate a person owns such as a merge, for a critical issue, or for information it cannot get from the repository, the conversation or its tools (owner, 29 November 2026).
 - The deliver card has one `Fixes <owner>/<repo>#N` line for every issue the pull request finishes, also on a local pull request for an ops issue, so merging it closes the issue; before, local pull requests only mentioned ops issues and none closed.
-- For a ready review with no criteria, the acceptance report counts the net lines each test file grows by, so a removal task that trims test files no longer fails the 40-lines-per-criterion limit (audioblog#172: `16 for 0`); every other pull request still counts every added test line.
+- For a ready review with no criteria, the acceptance report counts the net lines each test file grows by, so a removal task that trims test files no longer fails the 40-lines-per-criterion limit (audioblog#172); every other pull request still counts every added test line.
 - The tester finds a page element inside the region the behaviour names and matches its text exactly, so a word elsewhere on the page cannot make a locked test fail on correct code (poludzku#12: a page-wide substring match hit body text).
 - A stage runs its shell commands without the `CLAUDECODE` marker, as the gate does (`CLAUDE_ENV_FILE`), so a tool that detects an agent behaves as in CI: Astro 7 no longer starts `astro dev` and `astro preview` as detached background servers, and Playwright's web server no longer exits early and keeps its port.
 - A removal task proves itself with review checks: the tests run deletes or trims the tests, cases and skills those checks name before the lock, so no criterion has to name the removed feature.

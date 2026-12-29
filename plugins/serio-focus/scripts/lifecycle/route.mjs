@@ -220,7 +220,7 @@ function selfTest() {
   assert.deepEqual([route('issues', label('spec-ok'), state({ issue: () => okIssue, comments: () => [none] })).sha, route('issues', label('spec-ok'), state({ issue: () => okIssue, comments: () => [none], openPulls: () => [] })).ref], ['h1', undefined], 'a checks-only deliver continues an open draft, else starts from the default branch');
   assert.deepEqual([caps('deliver', 4), caps('deliver', 6), caps('none')], [[160, 40], [320, 80], [0, 1]], 'a feature of more than 4 criteria gets twice the turns and minutes');
   assert.equal(route('issues', label('spec-review'), state({ issue: () => ({ ...edited, body: ['### Acceptance criteria', ...[1, 2, 3, 4, 5, 6].map((k) => `${k}. item ${k}`)].join('\n') }), comments: () => [] })).size, 6, 'a first spec review takes its size from the owner criteria in the issue');
-  console.log(`route self-test: ${cases.length + tells.length + 18} checks passed`);
+  console.log('route self-test: pass');
 }
 
 function main() {

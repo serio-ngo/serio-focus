@@ -13,7 +13,7 @@
 4. Write in tables and short imperative sentences. Continue until the requested result is verified or the user explicitly authorizes stopping. Use interactivity for blockers and necessary questions; continue independent work while waiting.
 5. No comments in code. No runtime dependencies. The fewest lines and branches that pass the suite.
 6. Nothing price- or plan-specific in shipped files. Model names live only in the dispatch table of `deliver` and in workflow inputs.
-7. Max 300 lines per file in `plugins/`. Must-ship helpers live in `plugins/serio-focus/scripts/lib/`. Analysis-only code lives in `tooling/`.
+7. Max 300 lines per file in `plugins/`; `npm run upkeep:check` fails above it. Must-ship helpers live in `plugins/serio-focus/scripts/lib/`. Analysis-only code lives in `tooling/`.
 8. The suite is one file, `tooling/test/guard.test.mjs`, core quality checks only. Do not add a test file or a test helper. Assertions are blocking and failure cases only. A lifecycle script carries its own `--self-test`; `npm test` runs them all.
 9. Prove every fix: a lifecycle task's new case fails on `git archive HEAD` and passes on the tree (`npm run prove`); a pull request outside a lifecycle task adds no suite case, and a script fix there proves itself with a self-test row.
 10. Before working with host identifiers (hooks, permissions, plugin layout, skills), read the host's current docs: <https://code.claude.com/docs/en/> and the Codex docs.

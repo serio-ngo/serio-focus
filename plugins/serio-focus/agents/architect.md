@@ -19,7 +19,7 @@ Return exactly these sections:
 |---|---|
 | Goal | One line |
 | Approach | Up to five lines, naming the existing code each task extends |
-| Tasks | Numbered rows: change, paths, expected lines added and removed, check that proves it |
+| Tasks | Numbered rows: change, paths, check that proves it |
 | Acceptance | Commands to run and their expected result |
 | Risks | Data loss, security, callers that break, or "none found" |
 | Not checked | What you did not read or run |

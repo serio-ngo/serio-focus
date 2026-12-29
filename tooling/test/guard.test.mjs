@@ -56,8 +56,8 @@ it('rejects stale generated artefacts', () => {
     assert.match(result.stderr, /generated artefacts are stale:/);
     assert(result.stderr.includes(file), result.stderr);
     for (const [file, before] of stale) assert.deepEqual([readFileSync(path.join(repo, file), 'utf8'), statSync(path.join(repo, file)).mtimeMs], before, file);
-    assert.equal(upkeep().status, ALLOWED);
-    assert.equal(upkeep('--check').status, ALLOWED);
+    assert.deepEqual([upkeep().status, upkeep('--check').status], [ALLOWED, ALLOWED]);
+    assert.deepEqual(['x\n'.repeat(300), 'x\n'.repeat(301), `x${'\n'.repeat(301)}`].map((text) => { writeFileSync(path.join(repo, 'plugins/long.sh'), text); return /more than 300 lines: plugins\/long\.sh/.test(upkeep('--check').stderr); }), [false, true, true]);
   }
 });
 it('keeps startup context small and agents, skills and Codex roles well-formed', async () => {
@@ -284,7 +284,7 @@ it('acceptance reports on the commit the tests ran on', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'accept-'));
   boxes.push(dir);
   writeFileSync(path.join(dir, 'unit.xml'), xml);
-  const own = { tests: cases(xml), files: ['src/sum.mjs'], size: '+3 −1 in 1 files', lock: 'locked', link: '' };
+  const own = { tests: cases(xml), files: ['src/sum.mjs'], lock: 'locked', link: '' };
   const want = (sha) => report({ review: review.body, sha, ...own }).body;
   const run = async (head, sha, comments = []) => {
     const sent = [];
