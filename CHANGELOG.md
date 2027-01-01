@@ -4,7 +4,8 @@
 
 ## Unreleased
 
-- The gate's revert check runs once, with every production file reverted, on a pull request outside the lifecycle: its report never read the reruns per file, and the check took 373 of 473 seconds on meme-protocol PR 77 (owner, 1 January 2027).
+## 2.2.0 (2026-12-29)
+
 - Agents write no counts of the repository's lines, files, tests, pages or runs into documents, changelogs, logs and pull requests, and no expected total of them, such as a sitemap's page count, into a script, config or test: the architect and the coder report no added and removed lines, the acceptance report has no size, and the self-tests print `pass` instead of a total raised by hand. Every limit stays, and `npm run upkeep:check` now fails when a file in `plugins/` has more than 300 lines (owner, 28 December 2026).
 - The label `local-dev` marks a pull request developed by hand outside a lifecycle task: the gate reports the test limits instead of failing on them, a repeated route still fails, and an `agent/<N>-…` task ignores the label (21 December 2026).
 - The lifecycle has two paths: a change to login, permissions, payments, personal data, deletion of data, a migration, `.github/` or a gate script runs as a task with `spec-ok` and `tests-ok`; every other change takes the short path, one attended `deliver` run and the merge (owner, 22 December 2026).
@@ -70,6 +71,7 @@
 
 | Version | Date | Change |
 |---|---|---|
+| 2.2.0 | 2026-12-29 | Two lifecycle paths with a local-dev label; tasks of up to 8 assertion criteria; Codex gives the final review and ready-to-merge marks what a person may merge; chat words never reach GitHub; no hand-kept counts, line limits stay and are checked |
 | 2.1.0 | 2026-11-17 | Tests run passes the repository's checks; spec review knows the agent's limits; the model session holds no write token, so private repositories run; no fix run from the draft's red CI; one note per run; pr-loop ends at its push; a reply says what an issue or decision is, never its number alone; the spec form asks for a criterion on the built page |
 | 2.0.0 | 2026-11-13 | Lifecycle 2.0: every stage starts from one brief and leaves a note with turns and cost; a trigger that cannot start answers; the acceptance report lists size and gate files; the guard keeps model choice, the unattended edit rule and the mail deny; the shell judge, holds, fan-out hook and guard benchmark are removed |
 | 1.32.1 | 2026-11-13 | A pruning push stops once; a run that ends without a note posts a fallback step note |
