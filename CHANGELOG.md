@@ -4,7 +4,7 @@
 
 ## Unreleased
 
-- The gate's revert check runs once, with every production file reverted, on a pull request outside the lifecycle: its report never read the reruns per file, which took 373 of 473 seconds on meme-protocol PR 77 (owner, 1 January 2027).
+- The gate's revert check runs once, with every production file reverted, on a pull request outside the lifecycle: its report never read the reruns per file, and the check took 373 of 473 seconds on meme-protocol PR 77 (owner, 1 January 2027).
 - Agents write no counts of the repository's lines, files, tests, pages or runs into documents, changelogs, logs and pull requests, and no expected total of them, such as a sitemap's page count, into a script, config or test: the architect and the coder report no added and removed lines, the acceptance report has no size, and the self-tests print `pass` instead of a total raised by hand. Every limit stays, and `npm run upkeep:check` now fails when a file in `plugins/` has more than 300 lines (owner, 28 December 2026).
 - The label `local-dev` marks a pull request developed by hand outside a lifecycle task: the gate reports the test limits instead of failing on them, a repeated route still fails, and an `agent/<N>-…` task ignores the label (21 December 2026).
 - The lifecycle has two paths: a change to login, permissions, payments, personal data, deletion of data, a migration, `.github/` or a gate script runs as a task with `spec-ok` and `tests-ok`; every other change takes the short path, one attended `deliver` run and the merge (owner, 22 December 2026).
