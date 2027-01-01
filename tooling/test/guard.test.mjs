@@ -908,7 +908,7 @@ it('acceptance fails a criterion whose test passes with every production change 
   for (const file of ['src/a.mjs', 'tests/a.test.mjs', 'README.md', 'package.json', 'src/new.mjs']) put(file, 'a2');
   git('add', '-A'); git('commit', '-qm', 'head');
   const unit = `printf '%s|%s\\n' "$(cat src/a.mjs)" "$(test -f src/new.mjs && echo new || echo none)" >> "$LOG"; mkdir -p junit; if test -f src/new.mjs; then echo '<testsuites><testsuite><testcase name="sum adds two numbers"/></testsuite></testsuites>' > junit/u.xml; else echo '<testsuites><testsuite><testcase name="sum adds two numbers"><failure/></testcase></testsuite></testsuites>' > junit/u.xml; fi`;
-  spawnSync(process.execPath, [script('lifecycle/acceptance.mjs'), '--revert'], { cwd: repo, encoding: 'utf8', env: { ...process.env, BASE: base, UNIT: unit, E2E: '', LOG: log } });
+  spawnSync(process.execPath, [script('lifecycle/acceptance.mjs'), '--revert'], { cwd: repo, encoding: 'utf8', env: { ...process.env, HEAD_REF: '', BASE: base, UNIT: unit, E2E: '', LOG: log } });
   const lines = () => existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean).sort() : [];
   assert.deepEqual(lines(), ['a1|new', 'a1|none', 'a2|none']);
   const root = path.join(repo, 'revert'), folders = existsSync(root) ? readdirSync(root).filter((d) => /^\d+$/.test(d)) : [];

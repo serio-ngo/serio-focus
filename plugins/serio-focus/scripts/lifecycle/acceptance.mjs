@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LOCKED } from './lock.mjs';
-import { all, flag, one, ownersOf, raw, repoOf, runLink, send, specComment, specOf, taskOf } from '../lib/lifecycle.mjs';
+import { all, flag, issueOf, one, ownersOf, raw, repoOf, runLink, send, specComment, specOf, taskOf } from '../lib/lifecycle.mjs';
 
 const text = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
 const LOCAL = 'local-dev';
@@ -78,8 +78,11 @@ function selfTest() {
   git('add', '.'); git('commit', '-m', 'b'); const BASE = git('rev-parse', 'HEAD').stdout.trim();
   writeFileSync(path.join(repo, 'src/a.mjs'), '2'); writeFileSync(path.join(repo, 'src/b.mjs'), '2'); git('commit', '-am', 'h');
   const UNIT = `node -e "require('fs').writeFileSync('junit/unit.xml','<testsuites/>')"`;
-  spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--revert'], { cwd: repo, env: { ...process.env, BASE, UNIT, E2E: '' } });
+  spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--revert'], { cwd: repo, env: { ...process.env, HEAD_REF: 'agent/7-x', BASE, UNIT, E2E: '' } });
   assert.equal(existsSync(path.join(repo, 'revert/0/unit.xml')), true, 'rerun recreates junit');
+  rmSync(path.join(repo, 'revert'), { recursive: true, force: true });
+  spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--revert'], { cwd: repo, env: { ...process.env, HEAD_REF: 'fix/x', BASE, UNIT, E2E: '' } });
+  assert.deepEqual(readdirSync(path.join(repo, 'revert')), ['all'], 'a pull request outside the lifecycle gets one rerun');
   rmSync(path.join(repo, 'revert'), { recursive: true, force: true });
   spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--revert'], { cwd: repo, env: { ...process.env, BASE, UNIT: 'sleep 5', E2E: '', REVERT_BUDGET_MS: '500' } });
   assert.equal(readFileSync(path.join(repo, 'revert/skipped'), 'utf8'), 'src/a.mjs\nsrc/b.mjs\n', 'skipped lists files');
@@ -202,7 +205,7 @@ export function record({ repo, number, dir, tested, lock, note, verifier, run, a
 }
 
 function revertRuns() {
-  const { BASE, UNIT, E2E } = process.env, git = (...a) => spawnSync('git', a, { encoding: 'utf8' });
+  const { BASE, UNIT, E2E, HEAD_REF: ref } = process.env, git = (...a) => spawnSync('git', a, { encoding: 'utf8' });
   const base = git('merge-base', 'HEAD', BASE).stdout.trim();
   const changed = git('diff', '--name-only', '--no-renames', '--diff-filter=AM', base, 'HEAD').stdout.split('\n').filter((f) => f && production(f));
   const end = Date.now() + Number(process.env.REVERT_BUDGET_MS || 12 * 60 * 1000), skipped = new Set();
@@ -229,7 +232,7 @@ function revertRuns() {
     git('checkout', 'HEAD', '--', ...paths);
   };
   if (changed.length) attempt('all', changed);
-  changed.forEach((file, i) => attempt(String(i), [file]));
+  if (!ref || issueOf(ref)) changed.forEach((file, i) => attempt(String(i), [file]));
   if (skipped.size) { mkdirSync('revert', { recursive: true }); writeFileSync(path.join('revert', 'skipped'), [...skipped].map((f) => `${f}\n`).join('')); }
 }
 
